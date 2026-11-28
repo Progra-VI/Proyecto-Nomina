@@ -50,7 +50,25 @@ public class UsuarioRepository
     await _usuarios.Find(u =>
         u.Rol == Roles.Jefatura &&
         u.Estado == EstadosUsuario.Activo
-    ).SortBy(u => u.Nombre).ToListAsync();    
+    ).SortBy(u => u.Nombre).ToListAsync();   
+
+    public async Task<Usuario?> ObtenerCEO()
+    {
+        return await _usuarios.Find(u =>
+            u.Puesto == "Gerente" &&
+            u.Rol == Roles.Jefatura &&
+            u.Estado == EstadosUsuario.Activo
+        ).FirstOrDefaultAsync();
+    }
+
+    public async Task<Usuario?> ObtenerJefeRRHH(string departamentoId)
+    {
+        return await _usuarios.Find(u =>
+            u.Rol == Roles.Jefatura &&
+            u.DepartamentoId == departamentoId &&
+            u.Estado == EstadosUsuario.Activo
+        ).FirstOrDefaultAsync();
+    } 
 
     public async Task Crear(Usuario usuario)
     {

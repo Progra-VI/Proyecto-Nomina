@@ -57,11 +57,24 @@ export class VacacionesComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.usuario = this.authService.obtenerUsuario();
-    this.rol = this.usuario?.rol ?? '';
+  this.authService.obtenerUsuarioActual().subscribe({
+    next: usuario => {
+      this.usuario = usuario;
+      this.rol = usuario?.rol ?? '';
 
-    this.cargarDatos();
-  }
+      this.cargarDatos();
+      this.cdr.markForCheck();
+    },
+    error: error => {
+      console.error('Error al obtener el usuario actual:', error);
+      this.mostrarMensaje(
+        'No fue posible cargar la información del usuario.',
+        'error'
+      );
+      this.cdr.markForCheck();
+    }
+  });
+}
 
   // Permisos según el rol
   get esEmpleado(): boolean {
@@ -343,9 +356,10 @@ export class VacacionesComponent implements OnInit {
       solicitud.estado === 'Pendiente';
   }
 
-  puedeCancelar(solicitud: VacacionSolicitud): boolean {
-    return this.esPropietario(solicitud) &&
-      solicitud.estado === 'Pendiente';
+ puedeCancelar(solicitud: VacacionSolicitud): boolean {
+  return this.puedeCrear &&
+    this.esPropietario(solicitud) &&
+    solicitud.estado === 'Pendiente';
   }
 
   puedeAprobar(solicitud: VacacionSolicitud): boolean {

@@ -3,6 +3,7 @@ using Nomina_back_end.DTOs;
 using Nomina_back_end.Entities;
 using Nomina_back_end.Repositories;
 
+
 namespace Nomina_back_end.Services;
 
 public class VacacionService
@@ -15,15 +16,17 @@ public class VacacionService
     private readonly PermisoRepository _permisos;
     private readonly FeriadoRepository _feriados;
     private readonly ParametroService _parametros;
+    private readonly DepartamentoRepository _departamentos;
 
     public VacacionService(VacacionRepository repo, UsuarioRepository usuarios,
-        PermisoRepository permisos, FeriadoRepository feriados, ParametroService parametros)
+        PermisoRepository permisos, FeriadoRepository feriados, ParametroService parametros,DepartamentoRepository departamentos)
     {
         _repo = repo;
         _usuarios = usuarios;
         _permisos = permisos;
         _feriados = feriados;
         _parametros = parametros;
+        _departamentos = departamentos;
     }
 
     private record Calculo(decimal Acumulado, decimal Aprobado, decimal Pendiente);
@@ -171,55 +174,127 @@ public class VacacionService
 
     // ---------- Aprobar / rechazar ----------
 
-    public async Task<Resultado> Resolver(string id, string jefeId, string nuevoEstado, string? observacion)
+    public async Task<Resultado> Resolver(string id,string jefeId,string nuevoEstado,string? observacion)
     {
         var s = await _repo.ObtenerPorId(id);
-        if (s == null) return Resultado.Fallo("Solicitud no encontrada.", 404);
+        if (s == null)
+            return Resultado.Fallo("Solicitud no encontrada.", 404);
 
         var empleado = await _usuarios.ObtenerPorId(s.UsuarioId);
-        if (empleado?.JefaturaDirectaId != jefeId)
-            return Resultado.Fallo("Solo la jefatura directa puede resolver esta solicitud.", 403);
+        if (empleado == null)
+            return Resultado.Fallo("Empleado no encontrado.", 404);
 
-        if (nuevoEstado == EstadosSolicitud.Rechazada && string.IsNullOrWhiteSpace(observacion))
-            return Resultado.Fallo("La observación es obligatoria al rechazar.");
+        bool esCEO = empleado.Puesto == "Gerente" &&
+                    empleado.Rol == Roles.Jefatura &&
+                    empleado.JefaturaDirectaId == null;
+
+        if (esCEO)
+        {
+            var departamentoRRHH =
+                await _departamentos.ObtenerPorNombre("RR HH");
+
+            if (departamentoRRHH == null)
+                return Resultado.Fallo("No se encontró el departamento RR HH.", 404);
+
+            var jefeRRHH =
+                await _usuarios.ObtenerJefeRRHH(departamentoRRHH.Id!);
+
+            if (jefeRRHH == null || jefeRRHH.Id != jefeId)
+                return Resultado.Fallo(
+                    "Solo el jefe de RR HH puede resolver las vacaciones del CEO.",
+                    403);
+        }
+        else if (empleado.JefaturaDirectaId != jefeId)
+        {
+            return Resultado.Fallo(
+                "Solo la jefatura directa puede resolver esta solicitud.",
+                403);
+        }
+
+        if (nuevoEstado != EstadosSolicitud.Aprobada &&
+            nuevoEstado != EstadosSolicitud.Rechazada)
+            return Resultado.Fallo("Estado de resolución inválido.");
+
+        if (nuevoEstado == EstadosSolicitud.Rechazada &&
+            string.IsNullOrWhiteSpace(observacion))
+            return Resultado.Fallo(
+                "La observación es obligatoria al rechazar.");
 
         if (s.Estado != EstadosSolicitud.Pendiente)
-            return Resultado.Fallo("La solicitud ya fue resuelta y no puede cambiar de estado.", 409);
+            return Resultado.Fallo(
+                "La solicitud ya fue resuelta y no puede cambiar de estado.",
+                409);
 
-        var obs = string.IsNullOrWhiteSpace(observacion) ? null : observacion.Trim();
-        var cambio = new CambioEstado { Estado = nuevoEstado, UsuarioId = jefeId, Observacion = obs };
+        var obs = string.IsNullOrWhiteSpace(observacion)
+            ? null
+            : observacion.Trim();
 
-        // Al pasar a Aprobada el saldo baja solo, porque se calcula con las aprobadas
-        return await _repo.CambiarEstadoSiPendiente(id, nuevoEstado, jefeId, obs, cambio)
+        var cambio = new CambioEstado
+        {
+            Estado = nuevoEstado,
+            UsuarioId = jefeId,
+            Observacion = obs
+        };
+
+        return await _repo.CambiarEstadoSiPendiente(
+            id, nuevoEstado, jefeId, obs, cambio)
             ? Resultado.Exito()
-            : Resultado.Fallo("La solicitud ya fue resuelta y no puede cambiar de estado.", 409);
+            : Resultado.Fallo(
+                "La solicitud ya fue resuelta y no puede cambiar de estado.",
+                409);
     }
-
     // ---------- Consultas ----------
 
+    
     public async Task<List<VacacionRespuestaDto>> Listar(
-        string solicitanteId, string rol, string? usuarioId, string? estado, string? desde, string? hasta)
+        string solicitanteId, string rol, string? usuarioId,
+        string? estado, string? desde, string? hasta)
     {
         var todos = await _usuarios.ObtenerTodos();
 
-        IEnumerable<Usuario> universo = rol switch
+        bool esJefeRRHH = false;
+
+        if (rol == Roles.Jefatura)
         {
-            Roles.RRHH => todos,
-            Roles.Jefatura => todos.Where(u => u.Id == solicitanteId || u.JefaturaDirectaId == solicitanteId),
-            _ => todos.Where(u => u.Id == solicitanteId)
-        };
+            var departamentoRRHH =
+                await _departamentos.ObtenerPorNombre("RR HH");
+
+            if (departamentoRRHH != null)
+            {
+                var jefeRRHH =
+                    await _usuarios.ObtenerJefeRRHH(departamentoRRHH.Id!);
+
+                esJefeRRHH = jefeRRHH?.Id == solicitanteId;
+            }
+        }
+
+        IEnumerable<Usuario> universo =
+            rol == Roles.RRHH || esJefeRRHH
+                ? todos
+                : rol == Roles.Jefatura
+                    ? todos.Where(u =>
+                        u.Id == solicitanteId ||
+                        u.JefaturaDirectaId == solicitanteId)
+                    : todos.Where(u => u.Id == solicitanteId);
 
         if (!string.IsNullOrWhiteSpace(usuarioId))
             universo = universo.Where(u => u.Id == usuarioId);
 
         var ids = universo.Select(u => u.Id!).ToList();
+
         if (ids.Count == 0) return new();
 
-        DateTime? d = FechaValida(desde) ? HoraCR.AUtc(desde!, "00:00") : null;
-        DateTime? h = FechaValida(hasta) ? HoraCR.AUtc(hasta!, "23:59") : null;
+        DateTime? d = FechaValida(desde)
+            ? HoraCR.AUtc(desde!, "00:00")
+            : null;
+
+        DateTime? h = FechaValida(hasta)
+            ? HoraCR.AUtc(hasta!, "23:59")
+            : null;
 
         return await Mapear(await _repo.Buscar(ids, estado, d, h));
     }
+
 
     public async Task<(Resultado r, VacacionRespuestaDto? v)> ObtenerPorId(string id, string solicitanteId, string rol)
     {
@@ -232,13 +307,33 @@ public class VacacionService
         return (Resultado.Exito(), (await Mapear(new[] { s }))[0]);
     }
 
-    public async Task<bool> PuedeConsultar(string solicitanteId, string rol, string objetivoId)
+    
+    public async Task<bool> PuedeConsultar(
+        string solicitanteId, string rol, string objetivoId)
     {
-        if (rol == Roles.RRHH || solicitanteId == objetivoId) return true;
+        if (rol == Roles.RRHH || solicitanteId == objetivoId)
+            return true;
+
+        if (rol == Roles.Jefatura)
+        {
+            var departamentoRRHH =
+                await _departamentos.ObtenerPorNombre("RR HH");
+
+            if (departamentoRRHH != null)
+            {
+                var jefeRRHH =
+                    await _usuarios.ObtenerJefeRRHH(departamentoRRHH.Id!);
+
+                if (jefeRRHH?.Id == solicitanteId)
+                    return true;
+            }
+        }
 
         var objetivo = await _usuarios.ObtenerPorId(objetivoId);
+
         return objetivo?.JefaturaDirectaId == solicitanteId;
     }
+
 
     // ---------- Internos ----------
 
