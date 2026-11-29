@@ -1,8 +1,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AsistenciaService } from '../../core/services/asistencia.service';
-import { AsistenciaRegistro, ResumenMensualAsistencia } from '../../core/models/asistencia.model';
+import { AsistenciaService, AsistenciaDto } from '../../core/services/asistencia.service';
 import { BotonDashboardComponent } from '../../shared/components/boton-dashboard/boton-dashboard.component';
 
 @Component({
@@ -23,14 +22,54 @@ export class AsistenciaComponent implements OnInit, OnDestroy {
   filtroFechaInicio = '';
   filtroFechaFin = '';
 
-  registros: AsistenciaRegistro[] = [];
-  resumenMensual: ResumenMensualAsistencia[] = [];
+  registros: AsistenciaDto[] = [];
+  resumenMensual: any[] = [];
+  miRegistroHoy: AsistenciaDto | null = null;
 
-  registroEditando: AsistenciaRegistro | null = null;
+  registroEditando: AsistenciaDto | null = null;
   editEntrada = '';
   editSalida = '';
-  editEstado: AsistenciaRegistro['estado'] = 'Normal';
   editJustificacion = '';
+
+  rol = this.leerRol();
+get esRRHH(): boolean { return this.rol === 'RRHH'; }
+get puedeVerTodos(): boolean { return this.rol === 'RRHH' || this.rol === 'Jefatura'; }
+
+get puedeMarcarEntrada(): boolean {
+  return !this.miRegistroHoy?.horaEntrada;
+}
+get puedeMarcarSalida(): boolean {
+  return !!this.miRegistroHoy?.horaEntrada && !this.miRegistroHoy?.horaSalida;
+}
+
+private leerRol(): string {
+  try {
+    const token = localStorage.getItem('token'); // ajusta la clave a la que uses
+    if (!token) return '';
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload['role']
+      ?? payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']
+      ?? '';
+  } catch {
+    return '';
+  }
+}
+
+private fechaHoyLocal(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+cargarMiEstadoHoy(): void {
+  const hoy = this.fechaHoyLocal();
+  this.asistenciaService.miHistorial(hoy, hoy).subscribe({
+    next: data => (this.miRegistroHoy = data[0] ?? null),
+    error: () => (this.miRegistroHoy = null)
+  });
+}
+
 
   private relojInterval?: ReturnType<typeof setInterval>;
 
@@ -40,6 +79,7 @@ export class AsistenciaComponent implements OnInit, OnDestroy {
     this.actualizarReloj();
     this.relojInterval = setInterval(() => this.actualizarReloj(), 1000);
     this.cargarDatos();
+    this.cargarMiEstadoHoy();
   }
 
   ngOnDestroy(): void {
@@ -57,15 +97,17 @@ export class AsistenciaComponent implements OnInit, OnDestroy {
     this.horaActual = ahora.toTimeString().slice(0, 8);
   }
 
-  cargarDatos(): void {
-    this.asistenciaService
-      .obtenerRegistros(this.filtroDepartamento, this.filtroEmpleado, this.filtroFechaInicio, this.filtroFechaFin)
-      .subscribe(data => (this.registros = data));
+ cargarDatos(): void {
+  const peticion = this.puedeVerTodos
+    ? this.asistenciaService.listar(undefined, undefined, this.filtroFechaInicio, this.filtroFechaFin)
+    : this.asistenciaService.miHistorial(this.filtroFechaInicio, this.filtroFechaFin);
 
-    this.asistenciaService
-      .obtenerResumenMensual()
-      .subscribe(data => (this.resumenMensual = data));
-  }
+  peticion.subscribe({
+    next: data => (this.registros = data),
+    
+    error: err => (this.mensajeAlerta = err.error?.mensaje ?? 'No se pudieron cargar los registros.')
+  });
+}
 
   limpiarFiltros(): void {
     this.filtroEmpleado = '';
@@ -76,23 +118,23 @@ export class AsistenciaComponent implements OnInit, OnDestroy {
   }
 
   marcar(tipo: 'entrada' | 'salida'): void {
-    // Reemplaza estos datos fijos por los del usuario autenticado cuando conectes Auth
-    this.asistenciaService
-      .registrarMarca('103', 'Sebastian', 'TI', tipo)
-      .subscribe(() => {
+    this.asistenciaService.marcar(tipo).subscribe({
+      next: () => {
         this.mensajeAlerta = tipo === 'entrada'
           ? 'Entrada registrada correctamente.'
           : 'Salida registrada correctamente.';
         this.cargarDatos();
-      });
+        this.cargarMiEstadoHoy();
+      },
+      error: err => (this.mensajeAlerta = err.error?.mensaje ?? 'No se pudo registrar la marca.')
+    });
   }
 
-  abrirAjuste(reg: AsistenciaRegistro): void {
+  abrirAjuste(reg: AsistenciaDto): void {
     this.registroEditando = reg;
     this.editEntrada = reg.horaEntrada ?? '';
     this.editSalida = reg.horaSalida ?? '';
-    this.editEstado = reg.estado;
-    this.editJustificacion = reg.justificacion ?? '';
+    this.editJustificacion = '';
   }
 
   cerrarAjuste(): void {
@@ -102,20 +144,22 @@ export class AsistenciaComponent implements OnInit, OnDestroy {
 
   guardarAjuste(): void {
     if (!this.registroEditando || !this.editJustificacion.trim()) return;
+    
 
-    this.asistenciaService
-      .ajustarMarcaRRHH(
-        this.registroEditando.id,
-        this.editEntrada || null,
-        this.editSalida || null,
-        this.editEstado,
-        this.editJustificacion.trim(),
-        'Admin RRHH'
-      )
-      .subscribe(() => {
-        this.mensajeAlerta = 'Ajuste de asistencia guardado.';
-        this.cerrarAjuste();
-        this.cargarDatos();
-      });
+    this.asistenciaService.ajustar({
+      usuarioId: this.registroEditando.usuarioId,
+      fecha: this.registroEditando.fecha,
+      horaEntrada: this.editEntrada || null,
+      horaSalida: this.editSalida || null,
+      justificacion: this.editJustificacion.trim()
+    }).subscribe({
+      next: () => {
+      this.mensajeAlerta = 'Ajuste de asistencia guardado.';
+      this.cerrarAjuste();
+      this.cargarDatos();
+      this.cargarMiEstadoHoy();
+},
+      error: err => (this.mensajeAlerta = err.error?.mensaje ?? 'No se pudo guardar el ajuste.')
+    });
   }
 }
