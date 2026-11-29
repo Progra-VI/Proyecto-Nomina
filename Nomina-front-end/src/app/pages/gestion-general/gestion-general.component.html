@@ -42,6 +42,7 @@
             <th>Nombre</th>
             <th>Correo</th>
             <th>Rol</th>
+            <th>Departamento</th>
             <th>Estado</th>
             <th>Acciones</th>
           </tr>
@@ -52,17 +53,25 @@
             <td>{{ u.nombre || u.Nombre }}</td>
             <td>{{ u.correo || u.Correo }}</td>
             <td>{{ u.rol || u.Rol }}</td>
+            <td>{{ obtenerNombreDepartamento(u.departamentoId) }}</td>
             <td>
               <span class="badge" [ngClass]="(u.estado || u.Estado) === 'Activo' ? 'bg-success' : 'bg-danger'">
                 {{ u.estado || u.Estado }}
               </span>
             </td>
             <td>
-              <button class="btn btn-sm btn-danger" *ngIf="(u.estado || u.Estado) === 'Activo'" (click)="inactivarUsuario(u.id || u.Id)">Inactivar</button>
+              <button class="btn btn-sm btn-outline-primary me-2" (click)="editarUsuario(u)">
+                Editar
+              </button>
+            
+              <button class="btn btn-sm btn-danger" *ngIf="(u.estado || u.Estado) === 'Activo'"
+                (click)="inactivarUsuario(u.id || u.Id)">
+                Inactivar
+              </button>
             </td>
           </tr>
           <tr *ngIf="usuarios.length === 0">
-            <td colspan="6" class="text-center text-muted py-4">No hay registros de usuarios disponibles.</td>
+            <td colspan="7" class="text-center text-muted py-4">No hay registros de usuarios disponibles.</td>
           </tr>
         </tbody>
         </table>
@@ -132,7 +141,9 @@
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Nuevo Registro de Usuario</h5>
+        <h5 class="modal-title">
+          {{ editandoUsuarioId ? 'Editar Usuario' : 'Nuevo Registro de Usuario' }}
+        </h5>
         <button type="button" class="btn-close" (click)="cerrarModal()"></button>
       </div>
       <div class="modal-body">
@@ -175,7 +186,10 @@
           <div class="row">
             <div class="col-md-4 mb-3"><label class="form-label">Tipo Jornada</label><input type="text" class="form-control" formControlName="tipoJornada"></div>
             <div class="col-md-4 mb-3"><label class="form-label">Foto URL</label><input type="text" class="form-control" formControlName="fotoUrl"></div>
-            <div class="col-md-4 mb-3"><label class="form-label">Contraseña</label><input type="password" class="form-control" formControlName="password"></div>
+            <div class="col-md-4 mb-3" *ngIf="!editandoUsuarioId">
+              <label class="form-label">Contraseña</label>
+              <input type="password" class="form-control" formControlName="password">
+            </div>
           </div>
           <div formGroupName="horario" class="border p-3 mb-3 rounded">
             <h6>Horario Laboral</h6>
@@ -185,7 +199,9 @@
             </div>
           </div>
           <div class="modal-footer px-0 pb-0">
-            <button type="submit" class="btn btn-success">Guardar Usuario</button>
+            <button type="submit" class="btn btn-success">
+              {{ editandoUsuarioId ? 'Actualizar Usuario' : 'Guardar Usuario' }}
+            </button>
             <button type="button" class="btn btn-secondary" (click)="cerrarModal()">Cancelar</button>
           </div>
         </form>

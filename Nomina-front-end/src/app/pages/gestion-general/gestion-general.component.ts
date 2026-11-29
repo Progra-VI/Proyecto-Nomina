@@ -37,6 +37,7 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
 
   editandoCatalogoId: string | null = null;
   editandoTipoKey: TipoCatalogoApi | null = null;
+  editandoUsuarioId: string | null = null;
 
   usuarioForm!: FormGroup;
   empleadoForm!: FormGroup;
@@ -69,7 +70,7 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
       salarioBase: [0, [Validators.required, Validators.min(0.01)]],
       tipoJornada: ['Diurna', Validators.required],
       fotoUrl: [''],
-      password: ['', [Validators.required, Validators.minLength(8)]],
+      password: [''],
       horario: this.fb.group({
         horaEntrada: ['08:00', Validators.required],
         horaSalida: ['17:00', Validators.required],
@@ -130,6 +131,7 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
   abrirModal(): void {
     if (this.seccionActiva === 'usuarios') {
       
+      this.editandoUsuarioId = null; // Limpiar modo edición
       this.mostrarModalUsuario = true;
       this.usuarioForm.reset({
         rol: 'Empleado',
@@ -191,6 +193,7 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
     this.mostrarModalUsuario = false;
     this.mostrarModalEmpleado = false;
     this.mostrarModalCatalogo = false;
+    this.editandoUsuarioId = null;
     this.editandoCatalogoId = null;
     this.editandoTipoKey = null;
   }
@@ -228,6 +231,7 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
           nombre: u.nombre || u.Nombre,
           correo: u.correo || u.Correo,
           rol: u.rol || u.Rol,
+          departamentoId: u.departamentoId || u.DepartamentoId,
           estado: u.estado || u.Estado
         }));
 
@@ -238,6 +242,8 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
         console.error('Error al cargar usuarios:', err);
       }
     });
+
+    
   }
 
   cargarEmpleados(): void {
@@ -256,6 +262,13 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
       this.jefaturas = [];
     }
   });
+}
+obtenerNombreDepartamento(departamentoId: string): string {
+  const departamento = this.departamentos.find(
+    d => d.id === departamentoId
+  );
+
+  return departamento?.nombre || 'No asignado';
 }
 
 get jefaturasFiltradas(): UsuarioRespuesta[] {
@@ -350,8 +363,22 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
   }
 
   guardarUsuario(): void {
+    const passwordControl = this.usuarioForm.get('password');
+
+    // La contraseña es obligatoria únicamente al crear un usuario
+    if (this.editandoUsuarioId) {
+      passwordControl?.clearValidators();
+    } else {
+      passwordControl?.setValidators([
+        Validators.required,
+        Validators.minLength(8)
+      ]);
+    }
+
+    passwordControl?.updateValueAndValidity();
+
     if (this.usuarioForm.invalid) {
-    this.usuarioForm.markAllAsTouched();
+      this.usuarioForm.markAllAsTouched();
 
       const nombresCampos: { [key: string]: string } = {
         identificacion: 'Identificación',
@@ -372,30 +399,92 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
         .map(campo => nombresCampos[campo] || campo);
 
       alert('Revisa los siguientes campos: ' + camposInvalidos.join(', '));
-
-    return;
-  }
+      return;
+    }
 
     const raw = this.usuarioForm.value;
+
     const payload = {
       ...raw,
       jefaturaDirectaId: raw.jefaturaDirectaId?.toString().trim()
         ? raw.jefaturaDirectaId.toString().trim()
         : null,
-      fotoUrl: raw.fotoUrl?.toString().trim() ? raw.fotoUrl.toString().trim() : null,
+      fotoUrl: raw.fotoUrl?.toString().trim()
+        ? raw.fotoUrl.toString().trim()
+        : null,
       salarioBase: Number(raw.salarioBase)
     };
 
-    this.usuarioService.crear(payload).subscribe({
-      next: () => {
-        alert('¡Usuario creado con éxito!');
-        this.cerrarModal();
-        this.cargarUsuarios();
-        this.cargarJefaturas();
+    if (this.editandoUsuarioId) {
+      const { password, ...datosActualizar } = payload;
+
+      this.usuarioService.actualizar(
+        this.editandoUsuarioId,
+        datosActualizar
+      ).subscribe({
+        next: () => {
+          alert('¡Usuario actualizado con éxito!');
+          this.cerrarModal();
+          this.cargarUsuarios();
+          this.cargarJefaturas();
+        },
+        error: (err) => {
+          console.error('Error al actualizar usuario:', err);
+          alert(err.error?.mensaje || 'Error al actualizar el usuario');
+        }
+      });
+
+    } else {
+      this.usuarioService.crear(payload).subscribe({
+        next: () => {
+          alert('¡Usuario creado con éxito!');
+          this.cerrarModal();
+          this.cargarUsuarios();
+          this.cargarJefaturas();
+        },
+        error: (err) => {
+          console.error('Error al crear usuario:', err);
+          alert(err.error?.mensaje || 'Error al guardar el usuario');
+        }
+      });
+    }
+  }
+
+  editarUsuario(usuario: any): void {
+    const id = usuario.id || usuario.Id;
+
+    this.usuarioService.obtenerPorId(id).subscribe({
+      next: (u: any) => {
+        this.editandoUsuarioId = id;
+
+        this.usuarioForm.patchValue({
+          identificacion: u.identificacion ?? u.Identificacion,
+          nombre: u.nombre ?? u.Nombre,
+          correo: u.correo ?? u.Correo,
+          rol: u.rol ?? u.Rol,
+          departamentoId: u.departamentoId ?? u.DepartamentoId,
+          puesto: u.puesto ?? u.Puesto,
+          jefaturaDirectaId: u.jefaturaDirectaId ?? u.JefaturaDirectaId,
+          fechaIngreso: (u.fechaIngreso ?? u.FechaIngreso)?.substring(0, 10),
+          salarioBase: u.salarioBase ?? u.SalarioBase,
+          tipoJornada: u.tipoJornada ?? u.TipoJornada,
+          fotoUrl: u.fotoUrl ?? u.FotoUrl,
+          password: '',
+          horario: {
+            horaEntrada: u.horario?.horaEntrada ?? u.Horario?.HoraEntrada,
+            horaSalida: u.horario?.horaSalida ?? u.Horario?.HoraSalida,
+            diasLaborales: u.horario?.diasLaborales ?? u.Horario?.DiasLaborales
+          }
+        });
+
+        this.usuarioForm.get('password')?.clearValidators();
+        this.usuarioForm.get('password')?.updateValueAndValidity();
+
+        this.mostrarModalUsuario = true;
       },
       error: (err) => {
-        console.error('Error al crear usuario:', err);
-        alert(err.error?.mensaje || 'Error al guardar el usuario');
+        console.error('Error al obtener usuario:', err);
+        alert(err.error?.mensaje || 'No fue posible cargar el usuario.');
       }
     });
   }

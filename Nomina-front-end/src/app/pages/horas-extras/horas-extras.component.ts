@@ -8,11 +8,12 @@ import {
   ReporteHorasExtra,
   TipoHoraExtra
 } from '../../core/models/hora-extra.model';
+import { BotonDashboardComponent } from '../../shared/components/boton-dashboard/boton-dashboard.component';
 
 @Component({
   selector: 'app-horas-extras',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, BotonDashboardComponent],
   templateUrl: './horas-extras.component.html',
   styleUrl: './horas-extras.component.css'
 })
