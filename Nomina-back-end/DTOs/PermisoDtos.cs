@@ -22,7 +22,6 @@ public class PermisoGuardarDto
     [Required, StringLength(250, MinimumLength = 5)]
     public string Motivo { get; set; } = string.Empty;
 
-    public bool ConGoce { get; set; }
 }
 
 public class ResolverSolicitudDto
@@ -50,4 +49,9 @@ public class PermisoRespuestaDto
     public string? AprobadorNombre { get; set; }
     public string? Observacion { get; set; }
     public DateTime? FechaResolucion { get; set; }
+    public bool GoceSalarialDefinido { get; set; }
+
+    public string? ResponsableGoceSalarialId { get; set; }
+
+    public DateTime? FechaDefinicionGoce { get; set; }
 }

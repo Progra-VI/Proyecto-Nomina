@@ -1,18 +1,42 @@
+
 export interface PermisoSolicitud {
   id: string;
-  empleadoId: string;
+  usuarioId: string;
   nombreEmpleado: string;
-  avatar: string;
-  departamento: string;
-  tipo: 'Médico' | 'Personal' | 'Estudio' | 'Luto' | 'Maternidad/Paternidad' | 'Otro';
+  fotoUrl: string | null;
+  tipoPermisoId: string;
+  tipoPermiso: string;
   fechaInicio: string;
-  fechaFin: string;
   horaInicio: string;
+  fechaFin: string;
   horaFin: string;
   motivo: string;
-  conGoceSalario: boolean;
-  estado: 'Pendiente' | 'Aprobado' | 'Rechazado';
-  aprobadoPor: string | null;
-  observacionJefatura: string | null;
-  aplicaDeduccionPlanilla: boolean;
+  conGoce: boolean;
+  goceSalarialDefinido: boolean;
+  responsableGoceSalarialId: string | null;
+  fechaDefinicionGoce: string | null;
+  estado: 'Pendiente' | 'Aprobada' | 'Rechazada' | 'Cancelada';
+  aprobadorId: string | null;
+  aprobadorNombre: string | null;
+  observacion: string | null;
+  fechaResolucion: string | null;
+}
+
+export interface PermisoGuardar {
+  tipoPermisoId: string;
+  fechaInicio: string;
+  horaInicio: string;
+  fechaFin: string;
+  horaFin: string;
+  motivo: string;
+}
+
+export interface TipoPermiso {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+}
+
+export interface ResolverPermiso {
+  observacion?: string;
 }

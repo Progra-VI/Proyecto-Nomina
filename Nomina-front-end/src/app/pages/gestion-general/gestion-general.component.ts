@@ -1,6 +1,6 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
 import { UsuarioService } from '../../core/services/usuario.service';
 import { UsuarioRespuesta } from '../../core/models/usuario.model';
 import { CatalogoService, TipoCatalogoApi } from '../../core/services/catalogo.service';
@@ -15,7 +15,7 @@ import { BotonDashboardComponent } from '../../shared/components/boton-dashboard
 })
 export class GestionGeneralComponent implements OnInit {
   seccionActiva: 'usuarios' | 'empleados' | 'catalogos' = 'usuarios';
-  catalogoActivo: TipoCatalogoApi = 'departamentos';
+  catalogoActivo: TipoCatalogoApi | 'configuracion-ley' = 'departamentos';
 
   mostrarModalUsuario: boolean = false;
   mostrarModalEmpleado: boolean = false;
@@ -26,6 +26,10 @@ export class GestionGeneralComponent implements OnInit {
   catalogos: any[] = [];
   departamentos: any[] = [];
   configuracionLey: any = null;
+  cargandoConfiguracionLey = false;
+  guardandoConfiguracionLey = false;
+
+  configuracionLeyForm!: FormGroup;
 tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
   { key: 'departamentos', label: 'Departamentos' },
   { key: 'tipos-permiso', label: 'Tipos de permiso' },
@@ -97,6 +101,14 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
       valor: ['']
     });
 
+    this.configuracionLeyForm = this.fb.group({
+      cargasSociales: this.fb.array([]),
+      tramosRenta: this.fb.array([]),
+      preavisoTramos: this.fb.array([]),
+      cesantiaMenorUnAnio: this.fb.array([]),
+      cesantiaPorAnio: this.fb.array([])
+    });
+
     // Validación dinámica de la jefatura directa según el rol.
     const rolControl = this.usuarioForm.get('rol');
     const jefaturaControl = this.usuarioForm.get('jefaturaDirectaId');
@@ -120,12 +132,178 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
     });
   }
 
+  get cargasSociales(): FormArray {
+  return this.configuracionLeyForm.get('cargasSociales') as FormArray;
+  }
+
+  get tramosRenta(): FormArray {
+    return this.configuracionLeyForm.get('tramosRenta') as FormArray;
+  }
+
+  get preavisoTramos(): FormArray {
+    return this.configuracionLeyForm.get('preavisoTramos') as FormArray;
+  }
+
+  get cesantiaMenorUnAnio(): FormArray {
+    return this.configuracionLeyForm.get('cesantiaMenorUnAnio') as FormArray;
+  }
+
+  get cesantiaPorAnio(): FormArray {
+    return this.configuracionLeyForm.get('cesantiaPorAnio') as FormArray;
+  }
+
+  agregarCargaSocial(): void {
+  this.cargasSociales.push(this.fb.group({
+    nombre: ['', Validators.required],
+    porcentaje: [0, [Validators.required, Validators.min(0)]]
+  }));
+  }
+
+  agregarTramoRenta(): void {
+    this.tramosRenta.push(this.fb.group({
+      desde: [0, [Validators.required, Validators.min(0)]],
+      hasta: [null],
+      porcentaje: [0, [Validators.required, Validators.min(0), Validators.max(100)]]
+    }));
+  }
+
+  agregarPreaviso(): void {
+    this.preavisoTramos.push(this.fb.group({
+      mesesDesde: [0, [Validators.required, Validators.min(0)]],
+      mesesHasta: [null],
+      dias: [0, [Validators.required, Validators.min(0)]]
+    }));
+  }
+
+  agregarCesantiaMenorAnio(): void {
+    this.cesantiaMenorUnAnio.push(this.fb.group({
+      mesesDesde: [0, [Validators.required, Validators.min(0)]],
+      mesesHasta: [null],
+      dias: [0, [Validators.required, Validators.min(0)]]
+    }));
+  }
+
+  agregarCesantiaPorAnio(): void {
+    this.cesantiaPorAnio.push(this.fb.group({
+      anios: [1, [Validators.required, Validators.min(1)]],
+      diasPorAnio: [0, [Validators.required, Validators.min(0)]]
+    }));
+  }
+
+  eliminarFila(lista: FormArray, indice: number): void {
+  lista.removeAt(indice);
+  }
+
+  cargarConfiguracionLey(): void {
+    this.cargandoConfiguracionLey = true;
+
+    this.catalogoService.obtenerConfiguracionLey().subscribe({
+      next: (res: any) => {
+        const config = res?.resultado ?? res?.data ?? res;
+
+        const obtener = (obj: any, campo: string) =>
+          obj?.[campo] ?? obj?.[campo.charAt(0).toUpperCase() + campo.slice(1)];
+
+        this.configuracionLeyForm.setControl(
+          'cargasSociales',
+          this.fb.array((obtener(config, 'cargasSociales') ?? []).map((x: any) =>
+            this.fb.group({
+              nombre: [obtener(x, 'nombre'), Validators.required],
+              porcentaje: [obtener(x, 'porcentaje'), [Validators.required, Validators.min(0)]]
+            })
+          ))
+        );
+
+        this.configuracionLeyForm.setControl(
+          'tramosRenta',
+          this.fb.array((obtener(config, 'tramosRenta') ?? []).map((x: any) =>
+            this.fb.group({
+              desde: [obtener(x, 'desde'), Validators.required],
+              hasta: [obtener(x, 'hasta')],
+              porcentaje: [obtener(x, 'porcentaje'), [Validators.required, Validators.min(0), Validators.max(100)]]
+            })
+          ))
+        );
+
+        this.configuracionLeyForm.setControl(
+          'preavisoTramos',
+          this.fb.array((obtener(config, 'preavisoTramos') ?? []).map((x: any) =>
+            this.fb.group({
+              mesesDesde: [obtener(x, 'mesesDesde'), Validators.required],
+              mesesHasta: [obtener(x, 'mesesHasta')],
+              dias: [obtener(x, 'dias'), [Validators.required, Validators.min(0)]]
+            })
+          ))
+        );
+
+        this.configuracionLeyForm.setControl(
+          'cesantiaMenorUnAnio',
+          this.fb.array((obtener(config, 'cesantiaMenorUnAnio') ?? []).map((x: any) =>
+            this.fb.group({
+              mesesDesde: [obtener(x, 'mesesDesde'), Validators.required],
+              mesesHasta: [obtener(x, 'mesesHasta')],
+              dias: [obtener(x, 'dias'), [Validators.required, Validators.min(0)]]
+            })
+          ))
+        );
+
+        this.configuracionLeyForm.setControl(
+          'cesantiaPorAnio',
+          this.fb.array((obtener(config, 'cesantiaPorAnio') ?? []).map((x: any) =>
+            this.fb.group({
+              anios: [obtener(x, 'anios'), [Validators.required, Validators.min(1)]],
+              diasPorAnio: [obtener(x, 'diasPorAnio'), [Validators.required, Validators.min(0)]]
+            })
+          ))
+        );
+
+        this.configuracionLey = config;
+        this.cargandoConfiguracionLey = false;
+      },
+      error: (err) => {
+        console.error('Error al cargar configuración de ley:', err);
+        alert('No fue posible cargar la configuración de ley laboral.');
+        this.cargandoConfiguracionLey = false;
+      }
+    });
+  }
+
+  guardarConfiguracionLey(): void {
+    if (this.configuracionLeyForm.invalid) {
+      this.configuracionLeyForm.markAllAsTouched();
+      alert('Revisa los campos de la configuración antes de guardar.');
+      return;
+    }
+
+    const dto = this.configuracionLeyForm.getRawValue();
+
+    this.guardandoConfiguracionLey = true;
+
+    this.catalogoService.guardarConfiguracionLey(dto).subscribe({
+      next: () => {
+        alert('¡Configuración de ley laboral guardada correctamente!');
+        this.guardandoConfiguracionLey = false;
+        this.cargarConfiguracionLey();
+      },
+      error: (err) => {
+        console.error('Error al guardar configuración:', err);
+        alert(err.error?.mensaje || 'No fue posible guardar la configuración.');
+        this.guardandoConfiguracionLey = false;
+      }
+    });
+  }
+
   cambiarSeccion(seccion: 'usuarios' | 'empleados' | 'catalogos'): void {
     this.seccionActiva = seccion;
-    
+
     if (seccion === 'usuarios') this.cargarUsuarios();
+
     if (seccion === 'empleados') this.cargarEmpleados();
-    if (seccion === 'catalogos') this.cargarCatalogos();
+
+    if (seccion === 'catalogos') {
+      this.cargarCatalogos();
+      this.cargarConfiguracionLey();
+    }
   }
 
   abrirModal(): void {

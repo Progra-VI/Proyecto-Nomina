@@ -24,6 +24,7 @@ import { BotonDashboardComponent } from '../../shared/components/boton-dashboard
 export class LiquidacionComponent implements OnInit {
 
   liquidaciones: LiquidacionRespuesta[] = [];
+  todasLasLiquidaciones: LiquidacionRespuesta[] = [];
   empleados: any[] = [];
   empleadosDisponibles: any[] = [];
   motivos: any[] = [];
@@ -78,11 +79,14 @@ export class LiquidacionComponent implements OnInit {
   cargarLiquidaciones(): void {
     this.cargando = true;
 
-    this.liquidacionService.obtenerTodas(
-      this.filtroEstado || undefined
-    ).subscribe({
+    this.liquidacionService.obtenerTodas().subscribe({
       next: (respuesta) => {
-        this.liquidaciones = this.extraerLista(respuesta);
+        this.todasLasLiquidaciones = this.extraerLista(respuesta);
+
+        this.liquidaciones = this.filtroEstado
+          ? this.todasLasLiquidaciones.filter(l => l.estado === this.filtroEstado)
+          : [...this.todasLasLiquidaciones];
+
         this.actualizarEmpleadosDisponibles();
         this.cargando = false;
         this.cdr.detectChanges();
@@ -134,7 +138,7 @@ export class LiquidacionComponent implements OnInit {
 
   actualizarEmpleadosDisponibles(): void {
     const usuariosLiquidados = new Set(
-      this.liquidaciones.map(l => l.usuarioId)
+      this.todasLasLiquidaciones.map(l => l.usuarioId)
     );
 
     this.empleadosDisponibles = this.empleados.filter((empleado: any) => {

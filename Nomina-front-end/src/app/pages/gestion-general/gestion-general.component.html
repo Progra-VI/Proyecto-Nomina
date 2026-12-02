@@ -91,6 +91,8 @@
     </button>
   </div>
 
+  
+
  <div class="catalogo-tabs">
     <button
       *ngFor="let tipo of tiposCatalogoFiltro"
@@ -100,8 +102,17 @@
       (click)="catalogoActivo = tipo.key">
       {{ tipo.label }}
     </button>
+    <button
+    class="btn btn-sm"
+    [class.btn-primary]="catalogoActivo === 'configuracion-ley'"
+    [class.btn-outline-primary]="catalogoActivo !== 'configuracion-ley'"
+    (click)="catalogoActivo = 'configuracion-ley'; cargarConfiguracionLey()">
+    Configuración de ley laboral
+    </button>
   </div>
-      <table class="table table-striped table-hover">
+      <table
+          *ngIf="catalogoActivo !== 'configuracion-ley'"
+          class="table table-striped table-hover">
         <thead class="table-dark">
           <tr>
             <th>Tipo</th>
@@ -132,6 +143,256 @@
           </tr>
         </tbody>
       </table>
+       <!-- CONFIGURACIÓN DE LEY LABORAL -->
+      <div *ngIf="catalogoActivo === 'configuracion-ley'" class="mt-4">
+
+        <h4>Configuración de Ley Laboral</h4>
+        <p class="text-muted">
+          Administra los porcentajes y las tablas utilizadas para calcular las liquidaciones.
+        </p>
+
+        <div *ngIf="cargandoConfiguracionLey" class="alert alert-info">
+          Cargando configuración...
+        </div>
+
+        <form [formGroup]="configuracionLeyForm" (ngSubmit)="guardarConfiguracionLey()">
+        
+          <!-- CARGAS SOCIALES -->
+          <div class="card mb-4 shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h5 class="mb-0">Cargas sociales</h5>
+        
+              <button type="button" class="btn btn-sm btn-primary" (click)="agregarCargaSocial()">
+                + Agregar carga
+              </button>
+            </div>
+        
+            <div class="card-body">
+              <div formArrayName="cargasSociales">
+        
+                <div *ngFor="let carga of cargasSociales.controls; let i = index" [formGroupName]="i"
+                  class="row align-items-end mb-3">
+        
+                  <div class="col-md-6">
+                    <label class="form-label">Nombre</label>
+                    <input type="text" class="form-control" formControlName="nombre"
+                      placeholder="Ej. Seguro de Enfermedad y Maternidad">
+                  </div>
+        
+                  <div class="col-md-4">
+                    <label class="form-label">Porcentaje (%)</label>
+                    <input type="number" class="form-control" formControlName="porcentaje" min="0" step="0.01">
+                  </div>
+        
+                  <div class="col-md-2">
+                    <button type="button" class="btn btn-outline-danger w-100" (click)="eliminarFila(cargasSociales, i)">
+                      Eliminar
+                    </button>
+                  </div>
+        
+                </div>
+        
+                <p *ngIf="cargasSociales.length === 0" class="text-muted">
+                  No hay cargas sociales registradas.
+                </p>
+        
+              </div>
+            </div>
+          </div>
+          <!-- TRAMOS DEL IMPUESTO SOBRE LA RENTA -->
+          <div class="card mb-4 shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h5 class="mb-0">Tramos del impuesto sobre la renta</h5>
+        
+              <button type="button" class="btn btn-sm btn-primary" (click)="agregarTramoRenta()">
+                + Agregar tramo
+              </button>
+            </div>
+        
+            <div class="card-body">
+              <div formArrayName="tramosRenta">
+        
+                <div *ngFor="let tramo of tramosRenta.controls; let i = index" [formGroupName]="i"
+                  class="row align-items-end mb-3">
+        
+                  <div class="col-md-3">
+                    <label class="form-label">Desde (₡)</label>
+                    <input type="number" class="form-control" formControlName="desde" min="0">
+                  </div>
+        
+                  <div class="col-md-3">
+                    <label class="form-label">Hasta (₡)</label>
+                    <input type="number" class="form-control" formControlName="hasta" min="0" placeholder="Sin límite">
+                  </div>
+        
+                  <div class="col-md-3">
+                    <label class="form-label">Porcentaje (%)</label>
+                    <input type="number" class="form-control" formControlName="porcentaje" min="0" max="100" step="0.01">
+                  </div>
+        
+                  <div class="col-md-3">
+                    <button type="button" class="btn btn-outline-danger w-100" (click)="eliminarFila(tramosRenta, i)">
+                      Eliminar
+                    </button>
+                  </div>
+        
+                </div>
+        
+                <p *ngIf="tramosRenta.length === 0" class="text-muted">
+                  No hay tramos de renta registrados.
+                </p>
+        
+                <small class="text-muted">
+                  Deja el campo «Hasta» vacío cuando el tramo no tenga límite superior.
+                </small>
+        
+              </div>
+            </div>
+          </div>
+        
+          <!-- TRAMOS DE PREAVISO -->
+          <div class="card mb-4 shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h5 class="mb-0">Días de preaviso</h5>
+          
+              <button type="button" class="btn btn-sm btn-primary" (click)="agregarPreaviso()">
+                + Agregar tramo
+              </button>
+            </div>
+          
+            <div class="card-body">
+              <div formArrayName="preavisoTramos">
+          
+                <div *ngFor="let tramo of preavisoTramos.controls; let i = index" [formGroupName]="i"
+                  class="row align-items-end mb-3">
+          
+                  <div class="col-md-3">
+                    <label class="form-label">Meses desde</label>
+                    <input type="number" class="form-control" formControlName="mesesDesde" min="0">
+                  </div>
+          
+                  <div class="col-md-3">
+                    <label class="form-label">Meses hasta</label>
+                    <input type="number" class="form-control" formControlName="mesesHasta" min="0" placeholder="Sin límite">
+                  </div>
+          
+                  <div class="col-md-3">
+                    <label class="form-label">Días de preaviso</label>
+                    <input type="number" class="form-control" formControlName="dias" min="0">
+                  </div>
+          
+                  <div class="col-md-3">
+                    <button type="button" class="btn btn-outline-danger w-100" (click)="eliminarFila(preavisoTramos, i)">
+                      Eliminar
+                    </button>
+                  </div>
+          
+                </div>
+          
+                <p *ngIf="preavisoTramos.length === 0" class="text-muted">
+                  No hay tramos de preaviso registrados.
+                </p>
+          
+              </div>
+            </div>
+          </div>
+          <!-- CESANTÍA MENOR A UN AÑO -->
+          <div class="card mb-4 shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h5 class="mb-0">Cesantía: menos de un año</h5>
+          
+              <button type="button" class="btn btn-sm btn-primary" (click)="agregarCesantiaMenorAnio()">
+                + Agregar tramo
+              </button>
+            </div>
+          
+            <div class="card-body">
+              <div formArrayName="cesantiaMenorUnAnio">
+          
+                <div *ngFor="let tramo of cesantiaMenorUnAnio.controls; let i = index" [formGroupName]="i"
+                  class="row align-items-end mb-3">
+          
+                  <div class="col-md-3">
+                    <label class="form-label">Meses desde</label>
+                    <input type="number" class="form-control" formControlName="mesesDesde" min="0">
+                  </div>
+          
+                  <div class="col-md-3">
+                    <label class="form-label">Meses hasta</label>
+                    <input type="number" class="form-control" formControlName="mesesHasta" min="0" placeholder="Sin límite">
+                  </div>
+          
+                  <div class="col-md-3">
+                    <label class="form-label">Días de cesantía</label>
+                    <input type="number" class="form-control" formControlName="dias" min="0" step="0.01">
+                  </div>
+          
+                  <div class="col-md-3">
+                    <button type="button" class="btn btn-outline-danger w-100" (click)="eliminarFila(cesantiaMenorUnAnio, i)">
+                      Eliminar
+                    </button>
+                  </div>
+          
+                </div>
+          
+                <p *ngIf="cesantiaMenorUnAnio.length === 0" class="text-muted">
+                  No hay tramos de cesantía registrados.
+                </p>
+          
+              </div>
+            </div>
+          </div>
+          <!-- CESANTÍA POR AÑO -->
+          <div class="card mb-4 shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h5 class="mb-0">Cesantía por año de antigüedad</h5>
+          
+              <button type="button" class="btn btn-sm btn-primary" (click)="agregarCesantiaPorAnio()">
+                + Agregar año
+              </button>
+            </div>
+          
+            <div class="card-body">
+              <div formArrayName="cesantiaPorAnio">
+          
+                <div *ngFor="let tramo of cesantiaPorAnio.controls; let i = index" [formGroupName]="i"
+                  class="row align-items-end mb-3">
+          
+                  <div class="col-md-5">
+                    <label class="form-label">Año de antigüedad</label>
+                    <input type="number" class="form-control" formControlName="anios" min="1">
+                  </div>
+          
+                  <div class="col-md-5">
+                    <label class="form-label">Días por año</label>
+                    <input type="number" class="form-control" formControlName="diasPorAnio" min="0" step="0.01">
+                  </div>
+          
+                  <div class="col-md-2">
+                    <button type="button" class="btn btn-outline-danger w-100" (click)="eliminarFila(cesantiaPorAnio, i)">
+                      Eliminar
+                    </button>
+                  </div>
+          
+                </div>
+          
+                <p *ngIf="cesantiaPorAnio.length === 0" class="text-muted">
+                  No hay años de cesantía registrados.
+                </p>
+          
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end mb-3">
+            <button type="submit" class="btn btn-success" [disabled]="guardandoConfiguracionLey || cargandoConfiguracionLey">
+          
+              {{ guardandoConfiguracionLey ? 'Guardando...' : 'Guardar configuración laboral' }}
+          
+            </button>
+          </div>
+        </form>
+      
     </div>
 
 </div>

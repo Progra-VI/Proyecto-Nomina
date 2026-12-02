@@ -21,21 +21,21 @@
     <div class="col-md-4">
       <div class="tarjeta-resumen">
         <span>Total de liquidaciones</span>
-        <h3>{{ liquidaciones.length }}</h3>
+        <h3>{{ todasLasLiquidaciones.length }}</h3>
       </div>
     </div>
 
     <div class="col-md-4">
       <div class="tarjeta-resumen">
         <span>En borrador</span>
-        <h3>{{ liquidaciones.filter(l => l.estado === 'Borrador').length }}</h3>
+        <h3>{{ todasLasLiquidaciones.filter(l => l.estado === 'Borrador').length }}</h3>
       </div>
     </div>
 
     <div class="col-md-4">
       <div class="tarjeta-resumen">
         <span>Pagadas</span>
-        <h3>{{ liquidaciones.filter(l => l.estado === 'Pagada').length }}</h3>
+        <h3>{{ todasLasLiquidaciones.filter(l => l.estado === 'Pagada').length }}</h3>
       </div>
     </div>
   </div>
@@ -65,13 +65,11 @@
           </select>
         </div>
 
-        <div class="col-md-3">
-          <button class="btn btn-outline-secondary w-100"
-                  (click)="cargarLiquidaciones()">
-            <i class="bi bi-arrow-clockwise me-2"></i>
-            Actualizar
-          </button>
-        </div>
+      <div class="col-md-2">
+        <button class="btn btn-outline-secondary btn-actualizar" (click)="cargarLiquidaciones()">
+          <i class="bi bi-arrow-clockwise me-2"></i>
+          Actualizar
+        </button>
       </div>
 
       <!-- Cargando -->

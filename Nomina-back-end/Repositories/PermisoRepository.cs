@@ -86,4 +86,27 @@ public class PermisoRepository
         var r = await _col.UpdateOneAsync(filtro, update);
         return r.MatchedCount > 0;
     }
+
+        // RRHH define si el permiso es con goce o sin goce salarial.
+    public async Task<bool> ClasificarGoceSalarial(
+        string id,
+        bool conGoce,
+        string responsableId)
+    {
+        var filtro = Builders<SolicitudPermiso>.Filter
+            .Where(x =>
+                x.Id == id &&
+                x.Estado == EstadosSolicitud.Aprobada &&
+                x.GoceSalarialDefinido == false);
+
+        var update = Builders<SolicitudPermiso>.Update
+            .Set(x => x.ConGoce, conGoce)
+            .Set(x => x.GoceSalarialDefinido, true)
+            .Set(x => x.ResponsableGoceSalarialId, responsableId)
+            .Set(x => x.FechaDefinicionGoce, DateTime.UtcNow);
+
+        var resultado = await _col.UpdateOneAsync(filtro, update);
+
+        return resultado.MatchedCount > 0;
+    }
 }
