@@ -56,6 +56,17 @@ public class SolicitudPermiso
     [BsonElement("con_goce")]
     public bool ConGoce { get; set; }
 
+    [BsonElement("goce_salarial_definido")]
+    public bool GoceSalarialDefinido { get; set; } = false;
+
+    [BsonElement("responsable_goce_salarial_id")]
+    [BsonRepresentation(BsonType.ObjectId)]
+    public string? ResponsableGoceSalarialId { get; set; }
+
+    [BsonElement("fecha_definicion_goce")]
+    [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
+    public DateTime? FechaDefinicionGoce { get; set; }
+
     [BsonElement("estado")]
     public string Estado { get; set; } = EstadosSolicitud.Pendiente;
 

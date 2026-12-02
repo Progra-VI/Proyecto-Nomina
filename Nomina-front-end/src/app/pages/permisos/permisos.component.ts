@@ -1,9 +1,15 @@
-import { Component, OnInit } from '@angular/core';
+
+import { Component, OnInit, ChangeDetectorRef} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PermisoService } from '../../core/services/permiso.service';
-import { PermisoSolicitud } from '../../core/models/permiso.model';
+import {
+  PermisoSolicitud,
+  PermisoGuardar,
+  TipoPermiso
+} from '../../core/models/permiso.model';
 import { BotonDashboardComponent } from '../../shared/components/boton-dashboard/boton-dashboard.component';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-permisos',
@@ -13,91 +19,265 @@ import { BotonDashboardComponent } from '../../shared/components/boton-dashboard
   styleUrl: './permisos.component.css'
 })
 export class PermisosComponent implements OnInit {
+
   permisos: PermisoSolicitud[] = [];
   mensajeAlerta = '';
+  errorAlerta = '';
+  tiposPermiso: TipoPermiso[] = [];
+  cargandoTipos = false;
 
   filtroEmpleado = '';
   filtroEstado = 'Todos';
   filtroTipo = 'Todos';
+  filtroDesde = '';
+  filtroHasta = '';
 
   mostrarModalNueva = false;
-  nuevoTipo: PermisoSolicitud['tipo'] = 'Médico';
+  nuevoTipoPermisoId = '';
   nuevaFechaInicio = '';
   nuevaFechaFin = '';
-  nuevaHoraInicio = '08:00';
-  nuevaHoraFin = '17:00';
-  nuevoConGoce = true;
+  nuevaHoraInicio = '';
+  nuevaHoraFin = '';  
   nuevoMotivo = '';
+
+  horarioEmpleado: {
+  horaEntrada: string;
+  horaSalida: string;
+  diasLaborales: number[];
+  } | null = null;
+
+  cargandoHorario = false;
 
   permisoRevision: PermisoSolicitud | null = null;
   obsJefatura = '';
 
-  constructor(private permisoService: PermisoService) {}
+  rolUsuario: string | null = null;
+
+  get esRRHH(): boolean {
+    return this.rolUsuario === 'RRHH';
+  }
+
+  get esJefatura(): boolean {
+  return this.rolUsuario === 'Jefatura';
+}
+
+  constructor(private permisoService: PermisoService,  private authService: AuthService, private cdr: ChangeDetectorRef) {}
 
   ngOnInit(): void {
+    this.cargarTiposPermiso();
     this.cargarPermisos();
+    this.cargarHorarioEmpleado();
+  }
+
+  cargarTiposPermiso(): void {
+    this.cargandoTipos = true;
+
+    this.permisoService.obtenerTiposPermiso().subscribe({
+      next: (data) => {
+        this.tiposPermiso = data;
+        this.cargandoTipos = false;
+      },
+      error: (error) => {
+        console.error('Error al cargar tipos de permiso:', error);
+        this.errorAlerta = 'No se pudo cargar el catálogo de permisos.';
+        this.cargandoTipos = false;
+      }
+    });
   }
 
   cargarPermisos(): void {
-    this.permisoService
-      .obtenerPermisos(this.filtroEstado, this.filtroTipo, this.filtroEmpleado)
-      .subscribe(data => {
-        this.permisos = data;
-      });
+    console.log('Ejecutando cargarPermisos()');
+    console.log('Filtros:', {
+      estado: this.filtroEstado,
+      tipo: this.filtroTipo,
+      desde: this.filtroDesde,
+      hasta: this.filtroHasta
+    });
+  const estado = this.filtroEstado === 'Todos'
+    ? undefined
+    : this.filtroEstado;
+
+  const tipo = this.filtroTipo === 'Todos'
+    ? undefined
+    : this.filtroTipo;
+
+  this.permisoService.obtenerPermisos(
+    undefined,
+    estado,
+    tipo,
+    this.filtroDesde || undefined,
+    this.filtroHasta || undefined
+  ).subscribe({
+    next: (data) => {
+      console.log('Respuesta recibida:', data);
+      console.log('Cantidad recibida:', data.length);
+
+      this.permisos = data;
+      this.cdr.detectChanges();
+
+      console.log('Permisos asignados:', this.permisos.length);
+    },
+  });
+  }
+
+  cargarHorarioEmpleado(): void {
+  this.cargandoHorario = true;
+
+  this.authService.obtenerUsuarioActual().subscribe({
+    next: (usuario) => {
+      this.horarioEmpleado = usuario.horario;
+      this.rolUsuario = usuario.rol;
+      this.cargandoHorario = false;
+    },
+    error: (error) => {
+      console.error('Error al obtener horario:', error);
+      this.errorAlerta = 'No se pudo obtener tu horario laboral.';
+      this.cargandoHorario = false;
+    }
+  });
+  }
+
+  obtenerNombresDias(dias: number[]): string {
+  const nombres = [
+    'Lunes',
+    'Martes',
+    'Miércoles',
+    'Jueves',
+    'Viernes',
+    'Sábado',
+    'Domingo'
+  ];
+
+  return dias
+    .map(dia => nombres[dia - 1])
+    .filter(Boolean)
+    .join(', ');
+  } 
+
+  clasificarPermiso(id: string, conGoce: boolean): void {
+    const confirmacion = conGoce
+      ? '¿Clasificar este permiso como con goce de salario?'
+      : '¿Clasificar este permiso como sin goce de salario? Se aplicará el rebajo correspondiente en planilla.';
+
+    if (!confirm(confirmacion)) return;
+
+    this.permisoService.clasificarGoce(id, conGoce).subscribe({
+      next: () => {
+        this.mensajeAlerta = 'Condición salarial clasificada correctamente.';
+        this.errorAlerta = '';
+        this.cargarPermisos();
+      },
+      error: (error) => {
+        console.error('Error al clasificar permiso:', error);
+        this.errorAlerta =
+          error.error?.mensaje ||
+          error.error?.message ||
+          'No se pudo clasificar el permiso.';
+      }
+    });
   }
 
   abrirNuevaSolicitud(): void {
-    const hoy = new Date().toISOString().split('T')[0];
-    this.nuevoTipo = 'Médico';
+    const hoy = this.obtenerFechaLocal();
+
+    this.nuevoTipoPermisoId = '';
     this.nuevaFechaInicio = hoy;
     this.nuevaFechaFin = hoy;
-    this.nuevaHoraInicio = '08:00';
-    this.nuevaHoraFin = '17:00';
-    this.nuevoConGoce = true;
+    this.nuevaHoraInicio = '';
+  this.nuevaHoraFin = '';
     this.nuevoMotivo = '';
     this.mostrarModalNueva = true;
   }
 
   guardarSolicitud(): void {
-    if (!this.nuevoMotivo.trim()) return;
+    this.errorAlerta = '';
 
-    const payload = {
-      tipo: this.nuevoTipo,
+    if (
+      !this.nuevoTipoPermisoId ||
+      !this.nuevaFechaInicio ||
+      !this.nuevaFechaFin ||
+      !this.nuevaHoraInicio ||
+      !this.nuevaHoraFin ||
+      !this.nuevoMotivo.trim()
+    ) {
+      this.errorAlerta = 'Completa todos los campos obligatorios.';
+      return;
+    }
+
+      const payload: PermisoGuardar = {
+      tipoPermisoId: this.nuevoTipoPermisoId,
       fechaInicio: this.nuevaFechaInicio,
-      fechaFin: this.nuevaFechaFin,
       horaInicio: this.nuevaHoraInicio,
+      fechaFin: this.nuevaFechaFin,
       horaFin: this.nuevaHoraFin,
-      conGoceSalario: this.nuevoConGoce,
       motivo: this.nuevoMotivo.trim()
     };
 
-    const res = this.permisoService.crearPermiso(payload);
-    this.mensajeAlerta = res.mensaje;
-    this.mostrarModalNueva = false;
-    this.cargarPermisos();
+    this.permisoService.crearSolicitud(payload).subscribe({
+      next: () => {
+        this.mensajeAlerta = 'Solicitud creada exitosamente.';
+        this.mostrarModalNueva = false;
+        this.cargarPermisos();
+      },
+      error: (error) => {
+        console.error('Error al crear permiso:', error);
+        this.errorAlerta =
+          error.error?.mensaje ||
+          error.error?.message ||
+          'No se pudo crear la solicitud.';
+      }
+    });
   }
 
   abrirRevision(permiso: PermisoSolicitud): void {
     this.permisoRevision = permiso;
     this.obsJefatura = '';
+    this.errorAlerta = '';
   }
 
   resolver(aprobado: boolean): void {
     if (!this.permisoRevision) return;
 
-    const nuevoEstado = aprobado ? 'Aprobado' : 'Rechazado';
-    this.permisoService
-      .actualizarEstadoPermiso(
-        this.permisoRevision.id,
-        nuevoEstado,
-        this.obsJefatura.trim(),
-        'Jefatura'
-      )
-      .subscribe(() => {
-        this.mensajeAlerta = `Solicitud ${nuevoEstado.toLowerCase()}.`;
+    if (!aprobado && !this.obsJefatura.trim()) {
+      this.errorAlerta = 'Debes indicar una observación para rechazar.';
+      return;
+    }
+
+    const id = this.permisoRevision.id;
+    const resolucion = {
+      observacion: this.obsJefatura.trim()
+    };
+
+    const peticion = aprobado
+      ? this.permisoService.aprobarSolicitud(id, resolucion)
+      : this.permisoService.rechazarSolicitud(id, resolucion);
+
+    peticion.subscribe({
+      next: () => {
+        this.mensajeAlerta = aprobado
+          ? 'Solicitud aprobada exitosamente.'
+          : 'Solicitud rechazada exitosamente.';
+
         this.permisoRevision = null;
         this.obsJefatura = '';
         this.cargarPermisos();
-      });
+      },
+      error: (error) => {
+        console.error('Error al resolver permiso:', error);
+        this.errorAlerta =
+          error.error?.mensaje ||
+          error.error?.message ||
+          'No se pudo resolver la solicitud.';
+      }
+    });
+  }
+
+  private obtenerFechaLocal(): string {
+    const fecha = new Date();
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+
+    return `${anio}-${mes}-${dia}`;
   }
 }

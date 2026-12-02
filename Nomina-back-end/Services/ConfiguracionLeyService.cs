@@ -33,9 +33,37 @@ public class ConfiguracionLeyService
 
     public async Task<Resultado> Guardar(string usuarioId, ConfiguracionLeyDto dto)
     {
-        var nombres = dto.CargasSociales.Select(c => c.Nombre.Trim().ToLower()).ToList();
+        if (dto.CargasSociales == null || dto.CargasSociales.Count == 0)
+            return Resultado.Fallo("Debe registrar al menos una carga social.");
+
+        if (dto.CargasSociales.Any(c =>
+            string.IsNullOrWhiteSpace(c.Nombre) ||
+            c.Porcentaje < 0 ||
+            c.Porcentaje > 100))
+        {
+            return Resultado.Fallo(
+                "Las cargas sociales deben tener un nombre y un porcentaje entre 0 y 100.");
+        }
+
+        var nombres = dto.CargasSociales
+            .Select(c => c.Nombre.Trim().ToLowerInvariant())
+            .ToList();
+
         if (nombres.Distinct().Count() != nombres.Count)
             return Resultado.Fallo("Hay cargas sociales con el mismo nombre.");
+
+        if (dto.TramosRenta == null || dto.TramosRenta.Count == 0)
+            return Resultado.Fallo("Debe registrar al menos un tramo de renta.");
+
+        if (dto.TramosRenta.Any(t =>
+            t.Desde < 0 ||
+            (t.Hasta != null && t.Hasta <= t.Desde) ||
+            t.Porcentaje < 0 ||
+            t.Porcentaje > 100))
+        {
+            return Resultado.Fallo(
+                "Los tramos de renta contienen límites o porcentajes inválidos.");
+        }    
 
         var tramos = dto.TramosRenta.OrderBy(t => t.Desde).ToList();
 
@@ -71,8 +99,36 @@ public class ConfiguracionLeyService
         var errorTramos = ValidarTramosMeses(preaviso, "preaviso") ?? ValidarTramosMeses(cesantiaMenor, "cesantía");
         if (errorTramos != null) return Resultado.Fallo(errorTramos);
 
-        if (dto.CesantiaPorAnio.Select(x => x.Anios).Distinct().Count() != dto.CesantiaPorAnio.Count)
+       if (dto.CesantiaPorAnio == null || dto.CesantiaPorAnio.Count == 0)
+            return Resultado.Fallo("Debe registrar al menos un año de cesantía.");
+
+        if (dto.CesantiaPorAnio.Any(x =>
+            x.Anios < 1 ||
+            x.DiasPorAnio < 0))
+        {
+            return Resultado.Fallo(
+                "La tabla de cesantía contiene años o días inválidos.");
+        }
+
+        if (dto.CesantiaPorAnio.Select(x => x.Anios).Distinct().Count()
+            != dto.CesantiaPorAnio.Count)
+        {
             return Resultado.Fallo("Hay años repetidos en la tabla de cesantía.");
+        }
+
+        var aniosOrdenados = dto.CesantiaPorAnio
+            .Select(x => x.Anios)
+            .OrderBy(x => x)
+            .ToList();
+
+        if (aniosOrdenados[0] != 1)
+            return Resultado.Fallo("La tabla de cesantía debe iniciar en el año 1.");
+
+        for (var i = 1; i < aniosOrdenados.Count; i++)
+        {
+            if (aniosOrdenados[i] != aniosOrdenados[i - 1] + 1)
+                return Resultado.Fallo("La tabla de cesantía no debe tener años faltantes.");
+        }
 
         await _repo.Guardar(new ConfiguracionLey
         {
@@ -93,18 +149,30 @@ public class ConfiguracionLeyService
         return Resultado.Exito();
     }
 
-    private static string? ValidarTramosMeses(List<TramoDiasDto> tramos, string nombre)
+   private static string? ValidarTramosMeses(List<TramoDiasDto> tramos, string nombre)
     {
-        for (var i = 0; i < tramos.Count; i++)
+        if (tramos == null || tramos.Count == 0)
+            return $"Debe registrar al menos un tramo de {nombre}.";
+
+        tramos = tramos.OrderBy(t => t.MesesDesde).ToList();
+
+        if (tramos.Any(t =>
+            t.MesesDesde < 0 ||
+            (t.MesesHasta != null && t.MesesHasta <= t.MesesDesde) ||
+            t.Dias < 0))
         {
-            var t = tramos[i];
-
-            if (t.MesesHasta != null && t.MesesHasta <= t.MesesDesde)
-                return $"En la tabla de {nombre}, cada tramo necesita un 'mesesHasta' mayor que 'mesesDesde'.";
-
-            if (i > 0 && (tramos[i - 1].MesesHasta == null || tramos[i - 1].MesesHasta > t.MesesDesde))
-                return $"En la tabla de {nombre} hay tramos que se traslapan.";
+            return $"La tabla de {nombre} contiene valores inválidos.";
         }
+
+        for (var i = 0; i < tramos.Count - 1; i++)
+        {
+            if (tramos[i].MesesHasta == null ||
+                tramos[i].MesesHasta != tramos[i + 1].MesesDesde)
+            {
+                return $"Los tramos de {nombre} deben ser continuos y no superponerse.";
+            }
+        }
+
         return null;
     }
 }

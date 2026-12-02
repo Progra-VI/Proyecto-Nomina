@@ -8,7 +8,6 @@ namespace Nomina_back_end.Services;
 public class LiquidacionService
 {
     private const string ClaveDiasMes = "planilla.dias_por_mes";
-    private const string ClaveMesesAguinaldo = "liquidacion.aguinaldo_meses";
     private const string ClaveMaxAnios = "liquidacion.cesantia_max_anios";
 
     private readonly LiquidacionRepository _repo;
@@ -16,13 +15,14 @@ public class LiquidacionService
     private readonly DepartamentoRepository _departamentos;
     private readonly MotivoLiquidacionRepository _motivos;
     private readonly PlanillaRepository _planillas;
+    private readonly BoletaRepository _boletas;
     private readonly ConfiguracionLeyRepository _ley;
     private readonly VacacionService _vacaciones;
     private readonly ParametroService _parametros;
     private readonly ComprobanteStorage _storage;
 
     public LiquidacionService(LiquidacionRepository repo, UsuarioRepository usuarios,
-        DepartamentoRepository departamentos, MotivoLiquidacionRepository motivos, PlanillaRepository planillas,
+        DepartamentoRepository departamentos, MotivoLiquidacionRepository motivos, PlanillaRepository planillas, BoletaRepository boletas,
         ConfiguracionLeyRepository ley, VacacionService vacaciones, ParametroService parametros,
         ComprobanteStorage storage)
     {
@@ -31,13 +31,14 @@ public class LiquidacionService
         _departamentos = departamentos;
         _motivos = motivos;
         _planillas = planillas;
+        _boletas = boletas;
         _ley = ley;
         _vacaciones = vacaciones;
         _parametros = parametros;
         _storage = storage;
     }
 
-    // ---------- Crear / recalcular / eliminar (solo Borrador) ----------
+    // ---------- Crear / recalcular / eliminar ----------
 
     public async Task<(Resultado r, LiquidacionDto? l)> Crear(string solicitanteId, LiquidacionCrearDto dto)
     {
@@ -209,12 +210,10 @@ public class LiquidacionService
             return (Resultado.Fallo("La fecha de salida no puede ser anterior a la fecha de ingreso."), null);
 
         var diasMes = await _parametros.ObtenerValor(ClaveDiasMes);
-        var mesesAguinaldo = await _parametros.ObtenerValor(ClaveMesesAguinaldo);
         var maxAnios = await _parametros.ObtenerValor(ClaveMaxAnios);
 
         var faltan = new List<string>();
         if (diasMes is null or <= 0) faltan.Add(ClaveDiasMes);
-        if (mesesAguinaldo is null or <= 0) faltan.Add(ClaveMesesAguinaldo);
         if (maxAnios is null or <= 0) faltan.Add(ClaveMaxAnios);
 
         if (faltan.Count > 0)
@@ -225,6 +224,21 @@ public class LiquidacionService
             return (Resultado.Fallo("RR.HH. debe configurar los parámetros de ley."), null);
 
         var salarioDiario = u.SalarioBase / diasMes!.Value;
+        // Promedio salarial de los últimos seis meses
+        var desdePromedio = salida.AddMonths(-6);
+
+        if (desdePromedio < ingreso)
+            desdePromedio = ingreso;
+
+        var (totalSalariosPromedio, _) = await ObtenerSalariosPeriodo(
+            u.Id!, desdePromedio, salida);
+
+        var diasPeriodoPromedio = (salida - desdePromedio).Days + 1;
+
+        var salarioPromedioDiario = diasPeriodoPromedio > 0 &&
+                                    totalSalariosPromedio > 0
+            ? totalSalariosPromedio / diasPeriodoPromedio
+            : salarioDiario;
         var meses = MesesCompletos(ingreso, salida);
         var antig = AntiguedadTexto(meses);
 
@@ -232,7 +246,7 @@ public class LiquidacionService
         var deducciones = new List<RubroLiquidacion>();
 
         // 1) Salario pendiente: desde el día siguiente a la última planilla aprobada hasta la salida
-        var inicioPendiente = await InicioSalarioPendiente(salida, ingreso);
+        var inicioPendiente = await InicioSalarioPendiente(u.Id!, salida, ingreso);
         var diasPendientes = Math.Max(0, (salida - inicioPendiente).Days + 1);
         var salarioPendiente = R(diasPendientes * salarioDiario);
 
@@ -257,18 +271,25 @@ public class LiquidacionService
             Monto = montoVacaciones
         });
 
-        // 3) Aguinaldo proporcional: periodo del 1 de diciembre al 30 de noviembre
+        // 3) Aguinaldo proporcional: salarios devengados desde el 1 de diciembre
         var inicioPeriodo = salida.Month == 12
             ? new DateTime(salida.Year, 12, 1)
             : new DateTime(salida.Year - 1, 12, 1);
+
         var desdeAguinaldo = ingreso > inicioPeriodo ? ingreso : inicioPeriodo;
-        var diasAguinaldo = (salida - desdeAguinaldo).Days + 1;
-        var aguinaldo = R(salarioDiario * diasAguinaldo / mesesAguinaldo!.Value);
+
+        var (salariosHistoricos, cantidadBoletas) =
+            await ObtenerSalariosPeriodo(u.Id!, desdeAguinaldo, salida);
+
+        // Se suma el salario pendiente que todavía no está registrado en una planilla cerrada.
+        var totalSalariosAguinaldo = salariosHistoricos + salarioPendiente;
+
+        var aguinaldo = R(totalSalariosAguinaldo / 12m);
 
         ingresos.Add(new RubroLiquidacion
         {
             Concepto = "Aguinaldo proporcional",
-            Detalle = $"{diasAguinaldo} día(s) del periodo {desdeAguinaldo:yyyy-MM-dd} al {salida:yyyy-MM-dd}, entre {mesesAguinaldo:0.##} meses",
+            Detalle = $"Salarios históricos: {salariosHistoricos:N2} + salario pendiente: {salarioPendiente:N2}, dividido entre 12. Boletas consideradas: {cantidadBoletas}",
             Monto = aguinaldo
         });
 
@@ -285,7 +306,7 @@ public class LiquidacionService
                 Detalle = tramo == null
                     ? $"Sin preaviso para una antigüedad de {antig}"
                     : $"{dias:0.##} día(s) de salario ({antig})",
-                Monto = R(dias * salarioDiario)
+                Monto = R(dias * salarioPromedioDiario)
             });
         }
 
@@ -298,34 +319,62 @@ public class LiquidacionService
             if (meses < 12)
             {
                 var tramo = ley.CesantiaMenorUnAnio.FirstOrDefault(t =>
-                    meses >= t.MesesDesde && (t.MesesHasta == null || meses < t.MesesHasta));
+                    meses >= t.MesesDesde &&
+                    (t.MesesHasta == null || meses < t.MesesHasta));
 
                 dias = tramo?.Dias ?? 0;
+
                 detalle = tramo == null
                     ? $"Sin derecho a cesantía con {antig}"
                     : $"{dias:0.##} día(s) de salario ({antig})";
             }
             else
             {
-                // Años completos más uno si la fracción pasa de seis meses, con tope configurable
-                var anios = Math.Min((int)maxAnios!.Value, meses / 12 + (meses % 12 > 6 ? 1 : 0));
-                var tarifa = ley.CesantiaPorAnio.FirstOrDefault(x => x.Anios == anios);
+                // Años reconocidos: años completos más fracción superior a seis meses.
+                var aniosReconocidos =
+                    meses / 12 + (meses % 12 > 6 ? 1 : 0);
 
-                if (tarifa == null)
-                    return (Resultado.Fallo(
-                        $"Falta el año {anios} en la tabla de cesantía (configuración de ley)."), null);
+                // Máximo de años indemnizables.
+                var aniosIndemnizables = Math.Min(
+                    (int)maxAnios!.Value,
+                    aniosReconocidos);
 
-                dias = tarifa.DiasPorAnio * anios;
-                detalle = $"{anios} año(s) reconocido(s) x {tarifa.DiasPorAnio:0.##} días = {dias:0.##} día(s) de salario";
-            }
+                // Identificar los últimos años de servicio que se indemnizan.
+                var primerAnio = aniosReconocidos - aniosIndemnizables + 1;
+
+                dias = 0;
+
+                for (var anio = primerAnio; anio <= aniosReconocidos; anio++)
+                {
+                    // La tarifa del año 13 aplica también para los años posteriores.
+                    var anioTarifa = Math.Min(anio, 13);
+
+                    var tarifa = ley.CesantiaPorAnio.FirstOrDefault(
+                        x => x.Anios == anioTarifa);
+
+                    if (tarifa == null)
+                    {
+                        return (Resultado.Fallo(
+                            $"Falta la tarifa de cesantía del año {anioTarifa}."), null);
+                    }
+
+                    dias += tarifa.DiasPorAnio;
+                }
+
+                detalle =
+                    $"{aniosReconocidos} año(s) reconocidos. " +
+                    $"{aniosIndemnizables} año(s) indemnizables. " +
+                    $"Total: {dias:0.##} días de salario";
+                            }
 
             ingresos.Add(new RubroLiquidacion
             {
                 Concepto = "Auxilio de cesantía",
                 Detalle = detalle,
-                Monto = R(dias * salarioDiario)
+                Monto = R(dias * salarioPromedioDiario)
             });
         }
+
 
         // Deducciones: cargas sociales y renta sobre el salario (pendiente + vacaciones).
         // Aguinaldo, preaviso y cesantía no llevan deducciones.
@@ -373,18 +422,90 @@ public class LiquidacionService
         });
     }
 
-    private async Task<DateTime> InicioSalarioPendiente(DateTime salida, DateTime ingreso)
+    private async Task<(decimal total, int cantidad)> ObtenerSalariosPeriodo(
+        string usuarioId,
+        DateTime desde,
+        DateTime hasta)
     {
-        var textoSalida = salida.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-        var cerradas = (await _planillas.Listar(null))
-            .Where(p => (p.Estado == EstadosPlanilla.Aprobada || p.Estado == EstadosPlanilla.Pagada)
-                        && string.CompareOrdinal(p.Desde, textoSalida) <= 0)
+        var planillas = (await _planillas.Listar(null))
+            .Where(p =>
+                p.Id != null &&
+                (p.Estado == EstadosPlanilla.Aprobada ||
+                p.Estado == EstadosPlanilla.Pagada))
             .ToList();
 
-        // Sin planillas cerradas: se paga desde el primer día del mes de salida
-        var inicio = cerradas.Count > 0
-            ? DateTime.ParseExact(cerradas.Max(p => p.Hasta), "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(1)
+        var boletas = await _boletas.ObtenerPorUsuario(usuarioId);
+
+        var total = 0m;
+        var cantidad = 0;
+
+        foreach (var boleta in boletas)
+        {
+            var planilla = planillas.FirstOrDefault(
+                p => p.Id == boleta.PlanillaId);
+
+            if (planilla == null)
+                continue;
+
+            var fechaDesde = DateTime.ParseExact(
+                planilla.Desde, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+            var fechaHasta = DateTime.ParseExact(
+                planilla.Hasta, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+            var inicio = fechaDesde > desde ? fechaDesde : desde;
+            var fin = fechaHasta < hasta ? fechaHasta : hasta;
+
+            if (inicio > fin)
+                continue;
+
+            var diasPeriodo = (fechaHasta - fechaDesde).Days + 1;
+            var diasIncluidos = (fin - inicio).Days + 1;
+
+            if (diasPeriodo <= 0)
+                continue;
+
+            var ingresos = boleta.IngresoSalario
+                + boleta.IngresoVacaciones
+                + boleta.IngresoHorasExtra;
+
+            total += ingresos * diasIncluidos / diasPeriodo;
+            cantidad++;
+        }
+
+        return (Math.Round(total, 2), cantidad);
+    }
+
+    private async Task<DateTime> InicioSalarioPendiente(
+        string usuarioId,
+        DateTime salida,
+        DateTime ingreso)
+    {
+        var textoSalida = salida.ToString(
+            "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        var planillas = (await _planillas.Listar(null))
+            .Where(p =>
+                p.Id != null &&
+                (p.Estado == EstadosPlanilla.Aprobada ||
+                p.Estado == EstadosPlanilla.Pagada) &&
+                !string.IsNullOrWhiteSpace(p.Hasta) &&
+                string.CompareOrdinal(p.Hasta, textoSalida) < 0)
+            .ToDictionary(p => p.Id!);
+
+        var boletas = await _boletas.ObtenerPorUsuario(usuarioId);
+
+        var ultimaHasta = boletas
+            .Where(b => planillas.ContainsKey(b.PlanillaId))
+            .Select(b => planillas[b.PlanillaId].Hasta)
+            .OrderByDescending(x => x)
+            .FirstOrDefault();
+
+        var inicio = ultimaHasta != null
+            ? DateTime.ParseExact(
+                ultimaHasta,
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture).AddDays(1)
             : new DateTime(salida.Year, salida.Month, 1);
 
         return inicio > ingreso ? inicio : ingreso;

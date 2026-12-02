@@ -1,30 +1,107 @@
+
 import { Injectable } from '@angular/core';
-import { Observable, of } from 'rxjs';
-import { PermisoSolicitud } from '../models/permiso.model';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import {
+  PermisoSolicitud,
+  PermisoGuardar,
+  ResolverPermiso,
+  TipoPermiso
+} from '../models/permiso.model';
 
 @Injectable({
   providedIn: 'root'
 })
 export class PermisoService {
 
-  obtenerPermisos(estado?: string, tipo?: string, empleado?: string): Observable<PermisoSolicitud[]> {
-    return of([]);
+  private apiUrl = 'https://localhost:7296/api/Permisos';
+
+  constructor(private http: HttpClient) {}
+
+  obtenerPermisos(
+    usuarioId?: string,
+    estado?: string,
+    tipoId?: string,
+    desde?: string,
+    hasta?: string
+  ): Observable<PermisoSolicitud[]> {
+
+    let params = new HttpParams();
+
+    if (usuarioId) params = params.set('usuarioId', usuarioId);
+    if (estado && estado !== 'Todos') params = params.set('estado', estado);
+    if (tipoId && tipoId !== 'Todos') params = params.set('tipoId', tipoId);
+    if (desde) params = params.set('desde', desde);
+    if (hasta) params = params.set('hasta', hasta);
+
+    return this.http.get<PermisoSolicitud[]>(
+      this.apiUrl,
+      { params }
+    );
   }
 
-  crearPermiso(permiso: any): { exito: boolean; mensaje: string } {
-    return { exito: true, mensaje: 'Permiso creado exitosamente' };
+  obtenerPorId(id: string): Observable<PermisoSolicitud> {
+    return this.http.get<PermisoSolicitud>(
+      `${this.apiUrl}/${id}`
+    );
   }
 
-  crearSolicitud(permiso: any): { exito: boolean; mensaje: string } {
-    return this.crearPermiso(permiso);
+  obtenerTiposPermiso(): Observable<TipoPermiso[]> {
+    return this.http.get<TipoPermiso[]>(
+      'https://localhost:7296/api/tipos-permiso'
+    );
   }
 
-  actualizarEstadoPermiso(id: string, estado: string, observacion: string, usuario: string): Observable<boolean> {
-    return of(true);
+  clasificarGoce(id: string, conGoce: boolean): Observable<any> {
+  return this.http.patch(
+    `${this.apiUrl}/${id}/clasificar-goce`,
+    { conGoce }
+  );
+  } 
+
+  crearSolicitud(
+    solicitud: PermisoGuardar
+  ): Observable<PermisoSolicitud> {
+    return this.http.post<PermisoSolicitud>(
+      this.apiUrl,
+      solicitud
+    );
   }
 
+  actualizarSolicitud(
+    id: string,
+    solicitud: PermisoGuardar
+  ): Observable<PermisoSolicitud> {
+    return this.http.put<PermisoSolicitud>(
+      `${this.apiUrl}/${id}`,
+      solicitud
+    );
+  }
 
-  resolverSolicitud(id: any, aprobado: boolean, observacion: any, usuario: any): any {
-    return { exito: true, mensaje: 'Solicitud actualizada correctamente' };
+  cancelarSolicitud(id: string): Observable<any> {
+    return this.http.patch(
+      `${this.apiUrl}/${id}/cancelar`,
+      {}
+    );
+  }
+
+  aprobarSolicitud(
+    id: string,
+    resolucion?: ResolverPermiso
+  ): Observable<any> {
+    return this.http.patch(
+      `${this.apiUrl}/${id}/aprobar`,
+      resolucion ?? {}
+    );
+  }
+
+  rechazarSolicitud(
+    id: string,
+    resolucion: ResolverPermiso
+  ): Observable<any> {
+    return this.http.patch(
+      `${this.apiUrl}/${id}/rechazar`,
+      resolucion
+    );
   }
 }
