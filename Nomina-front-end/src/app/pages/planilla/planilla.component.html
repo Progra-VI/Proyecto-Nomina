@@ -1,0 +1,183 @@
+<div class="container py-3">
+  <h2>Cálculo de Planilla (4.8)</h2>
+
+  @if (mensaje) {
+    <div class="alert alert-success">{{ mensaje }}</div>
+  }
+  @if (error) {
+    <div class="alert alert-danger">{{ error }}</div>
+  }
+
+  <!-- Crear período -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title">Nueva Planilla / Período</h5>
+      <form (ngSubmit)="crearPlanilla()" class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label">Año</label>
+          <input type="number" class="form-control" [(ngModel)]="nuevaPlanilla.anio" name="anio" required />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Mes (1-12)</label>
+          <input type="number" min="1" max="12" class="form-control" [(ngModel)]="nuevaPlanilla.mes" name="mes" required />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Quincena (si aplica)</label>
+          <select class="form-select" [(ngModel)]="nuevaPlanilla.quincena" name="quincena">
+            <option [ngValue]="null">Mensual (sin quincena)</option>
+            <option [ngValue]="1">Quincena 1 (1 - 15)</option>
+            <option [ngValue]="2">Quincena 2 (16 - fin de mes)</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-primary w-100">Crear Borrador</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Filtro por año -->
+  <div class="row g-2 align-items-center mb-3">
+    <div class="col-auto">
+      <label class="col-form-label">Filtrar por año:</label>
+    </div>
+    <div class="col-auto">
+      <input type="number" class="form-control" [(ngModel)]="filtroAnio" (change)="cargarPlanillas()" />
+    </div>
+    <div class="col-auto">
+      <button type="button" class="btn btn-outline-secondary" (click)="filtroAnio = null; cargarPlanillas()">Todos</button>
+    </div>
+  </div>
+
+  @if (cargando) {
+    <p>Cargando planillas...</p>
+  }
+
+  <!-- Listado de planillas -->
+  <div class="table-responsive mb-4">
+    <table class="table table-bordered table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Período</th>
+          <th>Rango</th>
+          <th>Estado</th>
+          <th>Empleados</th>
+          <th>Ingresos</th>
+          <th>Deducciones</th>
+          <th>Neto</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of planillas; track p.id) {
+          <tr>
+            <td>
+              {{ p.anio }}-{{ p.mes | number:'2.0' }}
+              @if (p.quincena) { (Q{{ p.quincena }}) }
+            </td>
+            <td>{{ p.desde }} a {{ p.hasta }}</td>
+            <td><strong>{{ p.estado }}</strong></td>
+            <td>{{ p.empleados }}</td>
+            <td>{{ p.totalIngresos | number:'1.2-2' }}</td>
+            <td>{{ p.totalDeducciones | number:'1.2-2' }}</td>
+            <td><strong>{{ p.totalNeto | number:'1.2-2' }}</strong></td>
+            <td class="d-flex flex-wrap gap-1">
+              @if (p.estado === 'Borrador' || p.estado === 'Calculada') {
+                <button type="button" class="btn btn-sm btn-warning" (click)="calcular(p.id)">
+                  {{ p.estado === 'Borrador' ? 'Calcular' : 'Recalcular' }}
+                </button>
+              }
+              @if (p.estado === 'Calculada') {
+                <button type="button" class="btn btn-sm btn-success" (click)="aprobar(p.id)">Aprobar</button>
+              }
+              @if (p.estado === 'Aprobada') {
+                <button type="button" class="btn btn-sm btn-dark" (click)="pagar(p.id)">Marcar Pagada</button>
+              }
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="verDetalle(p.id)">Boletas</button>
+              <button type="button" class="btn btn-sm btn-outline-info" (click)="verReporte(p.id)">Reporte Depto.</button>
+              @if (p.empleados > 0) {
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="descargarPdf(p)">PDF</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="8" class="text-center">No hay planillas registradas.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Reporte por departamento -->
+  @if (reporteSeleccionado) {
+    <div class="card mb-4">
+      <div class="card-body">
+        <h5 class="card-title">
+          Reporte por Departamento ({{ reporteSeleccionado.planilla.desde }} a {{ reporteSeleccionado.planilla.hasta }})
+        </h5>
+        <table class="table table-sm table-striped">
+          <thead>
+            <tr>
+              <th>Departamento</th>
+              <th>Empleados</th>
+              <th>Ingresos</th>
+              <th>Deducciones</th>
+              <th>Neto</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of reporteSeleccionado.porDepartamento; track d.departamentoId) {
+              <tr>
+                <td>{{ d.departamento }}</td>
+                <td>{{ d.empleados }}</td>
+                <td>{{ d.totalIngresos | number:'1.2-2' }}</td>
+                <td>{{ d.totalDeducciones | number:'1.2-2' }}</td>
+                <td><strong>{{ d.totalNeto | number:'1.2-2' }}</strong></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- Detalle / Boletas -->
+  @if (detalleSeleccionado) {
+    <div class="card">
+      <div class="card-body">
+        <h5 class="card-title">
+          Boletas de Planilla ({{ detalleSeleccionado.planilla.desde }} a {{ detalleSeleccionado.planilla.hasta }})
+        </h5>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered">
+            <thead>
+              <tr>
+                <th>Empleado</th>
+                <th>Departamento</th>
+                <th>Días Lab.</th>
+                <th>Horas Extra</th>
+                <th>Ingresos</th>
+                <th>Deducciones</th>
+                <th>Salario Neto</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (b of detalleSeleccionado.boletas; track b.id) {
+                <tr>
+                  <td>{{ b.nombreEmpleado }} ({{ b.identificacion }})</td>
+                  <td>{{ b.departamento }}</td>
+                  <td>{{ b.diasLaborados }}</td>
+                  <td>{{ b.horasExtra }}</td>
+                  <td>{{ b.totalIngresos | number:'1.2-2' }}</td>
+                  <td>{{ b.totalDeducciones | number:'1.2-2' }}</td>
+                  <td><strong>{{ b.salarioNeto | number:'1.2-2' }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+</div>
