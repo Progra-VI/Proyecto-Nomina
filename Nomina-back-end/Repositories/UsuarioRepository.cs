@@ -50,7 +50,25 @@ public class UsuarioRepository
     await _usuarios.Find(u =>
         u.Rol == Roles.Jefatura &&
         u.Estado == EstadosUsuario.Activo
-    ).SortBy(u => u.Nombre).ToListAsync();    
+    ).SortBy(u => u.Nombre).ToListAsync();   
+
+    public async Task<Usuario?> ObtenerCEO()
+    {
+        return await _usuarios.Find(u =>
+            u.Puesto == "Gerente" &&
+            u.Rol == Roles.Jefatura &&
+            u.Estado == EstadosUsuario.Activo
+        ).FirstOrDefaultAsync();
+    }
+
+    public async Task<Usuario?> ObtenerJefeRRHH(string departamentoId)
+    {
+        return await _usuarios.Find(u =>
+            u.Rol == Roles.Jefatura &&
+            u.DepartamentoId == departamentoId &&
+            u.Estado == EstadosUsuario.Activo
+        ).FirstOrDefaultAsync();
+    } 
 
     public async Task Crear(Usuario usuario)
     {
@@ -98,4 +116,16 @@ public class UsuarioRepository
         var r = await _usuarios.UpdateOneAsync(x => x.Id == id, update);
         return r.MatchedCount > 0;
     }
+
+    public async Task<bool> ActualizarContacto(string id, string? telefono, string? correoContacto)
+    {
+        var update = Builders<Usuario>.Update
+            .Set(x => x.Telefono, telefono)
+            .Set(x => x.CorreoContacto, correoContacto)
+            .Set(x => x.FechaActualizacion, DateTime.UtcNow);
+
+        var r = await _usuarios.UpdateOneAsync(x => x.Id == id, update);
+        return r.MatchedCount > 0;
+    }
 }
+

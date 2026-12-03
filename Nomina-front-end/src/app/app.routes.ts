@@ -6,6 +6,9 @@ import { LoginComponent } from './auth/login/login.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
+
+  { path: '', redirectTo: 'login', pathMatch: 'full' },
+
   {
     path: '',
     canActivate: [AuthGuard],
@@ -15,6 +18,10 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         loadComponent: () => import('./pages/dashboard/dashboard.component').then(m => m.DashboardComponent)
+      },
+      {
+        path: 'mi-cuenta',
+        loadComponent: () => import('./pages/mi-cuenta/mi-cuenta.component').then(m => m.MiCuentaComponent)
       },
       {
         path: 'gestion-general',

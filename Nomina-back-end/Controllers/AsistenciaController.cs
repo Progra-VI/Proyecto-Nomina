@@ -19,12 +19,18 @@ public class AsistenciaController : ControllerBase
         _service = service;
     }
 
-    private string UsuarioActualId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private string UsuarioActualId =>
+    User.FindFirstValue(ClaimTypes.NameIdentifier)
+    ?? User.FindFirstValue("sub")
+    ?? throw new UnauthorizedAccessException("No se pudo identificar al usuario en el token.");
     private string RolActual => User.FindFirstValue(ClaimTypes.Role)!;
 
     [HttpPost("entrada")]
     public async Task<ActionResult<AsistenciaRespuestaDto>> Entrada()
     {
+        if (string.IsNullOrEmpty(UsuarioActualId))
+            return Unauthorized(new { mensaje = "No se pudo identificar al usuario en el token." });
+
         var (a, error) = await _service.MarcarEntrada(UsuarioActualId);
         if (a == null) return BadRequest(new { mensaje = error });
         return Ok(ADto(a, string.Empty));
@@ -33,6 +39,9 @@ public class AsistenciaController : ControllerBase
     [HttpPost("salida")]
     public async Task<ActionResult<AsistenciaRespuestaDto>> Salida()
     {
+        if (string.IsNullOrEmpty(UsuarioActualId))
+            return Unauthorized(new { mensaje = "No se pudo identificar al usuario en el token." });
+
         var (a, error) = await _service.MarcarSalida(UsuarioActualId);
         if (a == null) return BadRequest(new { mensaje = error });
         return Ok(ADto(a, string.Empty));
@@ -41,6 +50,9 @@ public class AsistenciaController : ControllerBase
     [HttpGet("mia")]
     public async Task<ActionResult<List<AsistenciaRespuestaDto>>> Mia(string? desde, string? hasta)
     {
+        if (string.IsNullOrEmpty(UsuarioActualId))
+            return Unauthorized(new { mensaje = "No se pudo identificar al usuario en el token." });
+
         var lista = await _service.Historial(UsuarioActualId, desde, hasta);
         return Ok(lista.Select(x => ADto(x.asistencia, x.nombre)));
     }

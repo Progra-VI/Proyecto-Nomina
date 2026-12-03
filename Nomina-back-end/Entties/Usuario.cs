@@ -44,6 +44,15 @@ public class Usuario
     [BsonElement("correo")]
     public string Correo { get; set; } = string.Empty;
 
+    [BsonElement("telefono")]
+    public string? Telefono { get; set; }
+
+    [BsonElement("correo_contacto")]
+    public string? CorreoContacto { get; set; }
+
+    [BsonElement("debe_cambiar_password")]
+    public bool DebeCambiarPassword { get; set; }
+
     [BsonElement("password_hash")]
     public string PasswordHash { get; set; } = string.Empty;
 

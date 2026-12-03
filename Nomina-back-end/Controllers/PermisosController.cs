@@ -73,4 +73,25 @@ public class PermisosController : ControllerBase
         var r = await _service.Resolver(id, UsuarioActualId, EstadosSolicitud.Rechazada, dto?.Observacion);
         return r.Ok ? NoContent() : StatusCode(r.Status, new { mensaje = r.Error });
     }
+
+        // RRHH define si el permiso tiene goce salarial.
+    [HttpPatch("{id}/clasificar-goce")]
+    [Authorize(Roles = Roles.RRHH)]
+    public async Task<IActionResult> ClasificarGoce(
+        string id,
+        [FromBody] ClasificarGocePermisoDto dto)
+    {
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
+
+        var resultado = await _service.ClasificarGoce(
+            id,
+            dto.ConGoce!.Value,
+            UsuarioActualId
+        );
+
+        return resultado.Ok
+            ? Ok(resultado)
+            : BadRequest(resultado);
+        }
 }

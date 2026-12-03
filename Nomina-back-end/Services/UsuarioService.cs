@@ -1,3 +1,4 @@
+using Nomina_back_end.DTOs;
 using Nomina_back_end.Entities;
 using Nomina_back_end.Repositories;
 
@@ -28,6 +29,12 @@ public class UsuarioService
     public async Task<(bool ok, string? error)> Crear(Usuario usuario, string passwordPlano)
     {
         usuario.Correo = usuario.Correo.Trim().ToLower();
+        var identificacion = NormalizarIdentificacion(usuario.Identificacion);
+
+        if (identificacion == null)
+            return (false, "La identificación debe tener el formato #-####-####.");
+
+        usuario.Identificacion = identificacion;
 
         var error = await Validar(usuario, null);
         if (error != null) return (false, error);
@@ -47,6 +54,12 @@ public class UsuarioService
 
         usuario.Id = id;
         usuario.Correo = usuario.Correo.Trim().ToLower();
+        var identificacion = NormalizarIdentificacion(usuario.Identificacion);
+
+        if (identificacion == null)
+            return (false, "La identificación debe tener el formato #-####-####.");
+
+        usuario.Identificacion = identificacion;
 
         var error = await Validar(usuario, id);
         if (error != null) return (false, error);
@@ -168,8 +181,71 @@ public class UsuarioService
     }
 
     public async Task<List<Usuario>> ObtenerEquipo(string jefeId) =>
-        (await _repo.ObtenerPorJefatura(jefeId))
-            .Where(u => u.Estado == EstadosUsuario.Activo)
-            .OrderBy(u => u.Nombre)
-            .ToList();
+      (await _repo.ObtenerPorJefatura(jefeId))
+          .Where(u => u.Estado == EstadosUsuario.Activo)
+          .OrderBy(u => u.Nombre)
+          .ToList();
+
+    private static string? NormalizarIdentificacion(string identificacion)
+    {
+        if (string.IsNullOrWhiteSpace(identificacion))
+            return null;
+
+        var valor = identificacion.Trim();
+
+        if (!System.Text.RegularExpressions.Regex.IsMatch(
+            valor, @"^\d{1}-?\d{4}-?\d{4}$"))
+            return null;
+
+        var digitos = valor.Replace("-", "");
+
+        return $"{digitos[0]}-{digitos.Substring(1, 4)}-{digitos.Substring(5, 4)}";
+    }
+
+    public async Task<(Resultado r, MiCuentaDto? cuenta)> ObtenerMiCuenta(string usuarioId)
+    {
+        var u = await _repo.ObtenerPorId(usuarioId);
+        if (u == null || u.Estado != EstadosUsuario.Activo)
+            return (Resultado.Fallo("Usuario no válido.", 401), null);
+
+        var depto = await _departamentos.ObtenerPorId(u.DepartamentoId);
+        var jefe = u.JefaturaDirectaId == null ? null : await _repo.ObtenerPorId(u.JefaturaDirectaId);
+
+        return (Resultado.Exito(), new MiCuentaDto
+        {
+            Id = u.Id,
+            Identificacion = u.Identificacion,
+            Nombre = u.Nombre,
+            Correo = u.Correo,
+            CorreoContacto = u.CorreoContacto,
+            Telefono = u.Telefono,
+            Rol = u.Rol,
+            Departamento = depto?.Nombre ?? "Sin departamento",
+            Puesto = u.Puesto,
+            JefaturaDirecta = jefe?.Nombre,
+            FechaIngreso = u.FechaIngreso,
+            TipoJornada = u.TipoJornada,
+            Horario = new HorarioDto
+            {
+                HoraEntrada = u.Horario.HoraEntrada,
+                HoraSalida = u.Horario.HoraSalida,
+                DiasLaborales = u.Horario.DiasLaborales
+            },
+            FotoUrl = u.FotoUrl,
+            DebeCambiarPassword = u.DebeCambiarPassword
+        });
+    }
+
+    public async Task<Resultado> ActualizarMiCuenta(string usuarioId, MiCuentaActualizarDto dto)
+    {
+        var u = await _repo.ObtenerPorId(usuarioId);
+        if (u == null || u.Estado != EstadosUsuario.Activo)
+            return Resultado.Fallo("Usuario no válido.", 401);
+
+        var telefono = string.IsNullOrWhiteSpace(dto.Telefono) ? null : dto.Telefono.Trim();
+        var correo = string.IsNullOrWhiteSpace(dto.CorreoContacto) ? null : dto.CorreoContacto.Trim().ToLower();
+
+        await _repo.ActualizarContacto(usuarioId, telefono, correo);
+        return Resultado.Exito();
+    }
 }

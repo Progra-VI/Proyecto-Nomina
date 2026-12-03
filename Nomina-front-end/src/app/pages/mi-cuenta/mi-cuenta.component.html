@@ -1,0 +1,111 @@
+<app-boton-dashboard></app-boton-dashboard>
+
+<div class="mi-cuenta">
+
+  <h1>Mi cuenta</h1>
+
+  <p *ngIf="cargando" class="estado">Cargando...</p>
+    <p *ngIf="!cargando && !cuenta && !errorCarga" class="aviso aviso-error">
+    No se recibieron datos del servidor. Recarga la página o vuelve a iniciar sesión.
+  </p>
+  <p *ngIf="errorCarga" class="aviso aviso-error">{{ errorCarga }}</p>
+
+  <ng-container *ngIf="cuenta">
+
+    <p *ngIf="cuenta.debeCambiarPassword" class="aviso aviso-error">
+      Estás usando una contraseña temporal. Cámbiala en la sección "Cambiar contraseña".
+    </p>
+
+    <!-- Información (solo lectura) -->
+    <section class="tarjeta">
+      <h2>Mi información</h2>
+      <p class="ayuda">Estos datos los administra Recursos Humanos. Si algo está incorrecto, comunícate con ellos.</p>
+
+      <dl class="datos">
+        <div><dt>Nombre</dt><dd>{{ cuenta.nombre }}</dd></div>
+        <div><dt>Identificación</dt><dd>{{ cuenta.identificacion }}</dd></div>
+        <div><dt>Correo de acceso</dt><dd>{{ cuenta.correo }}</dd></div>
+        <div><dt>Rol</dt><dd>{{ cuenta.rol }}</dd></div>
+        <div><dt>Departamento</dt><dd>{{ cuenta.departamento }}</dd></div>
+        <div><dt>Puesto</dt><dd>{{ cuenta.puesto }}</dd></div>
+        <div><dt>Jefatura directa</dt><dd>{{ cuenta.jefaturaDirecta || 'Sin jefatura asignada' }}</dd></div>
+        <div><dt>Fecha de ingreso</dt><dd>{{ cuenta.fechaIngreso | date:'dd/MM/yyyy' }}</dd></div>
+        <div><dt>Jornada</dt><dd>{{ cuenta.tipoJornada }}</dd></div>
+        <div>
+          <dt>Horario</dt>
+          <dd>{{ cuenta.horario.horaEntrada }} a {{ cuenta.horario.horaSalida }} ({{ diasLaborales }})</dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- Datos de contacto (editables) -->
+    <section class="tarjeta">
+      <h2>Datos de contacto</h2>
+
+      <form #formContacto="ngForm" (ngSubmit)="guardarContacto()" novalidate>
+        <label for="telefono">Teléfono</label>
+        <input
+          id="telefono" name="telefono" type="text" maxlength="20"
+          [(ngModel)]="telefono" #tel="ngModel"
+          pattern="^\+?[0-9][0-9\s\-]{6,18}[0-9]$"
+          placeholder="Ej: 8888-1234" />
+        <small class="error" *ngIf="tel.invalid && (tel.dirty || tel.touched)">
+          Teléfono inválido. Usa solo números, espacios o guiones.
+        </small>
+
+        <label for="correoContacto">Correo de contacto</label>
+        <input
+          id="correoContacto" name="correoContacto" type="email" maxlength="150"
+          [(ngModel)]="correoContacto" #mail="ngModel" email
+          placeholder="correo@ejemplo.com" />
+        <small class="error" *ngIf="mail.invalid && (mail.dirty || mail.touched)">
+          Correo de contacto inválido.
+        </small>
+        <small class="ayuda">No cambia el correo con el que inicias sesión.</small>
+
+        <button type="submit" [disabled]="formContacto.invalid || guardandoContacto">
+          {{ guardandoContacto ? 'Guardando...' : 'Guardar cambios' }}
+        </button>
+
+        <p *ngIf="avisoContacto" class="aviso" [class.aviso-ok]="avisoContacto.ok" [class.aviso-error]="!avisoContacto.ok">
+          {{ avisoContacto.texto }}
+        </p>
+      </form>
+    </section>
+
+    <!-- Cambio de contraseña -->
+    <section class="tarjeta">
+      <h2>Cambiar contraseña</h2>
+
+      <form #formPassword="ngForm" (ngSubmit)="cambiarPassword(formPassword)" novalidate>
+        <label for="passwordActual">Contraseña actual</label>
+        <input
+          id="passwordActual" name="passwordActual" type="password" autocomplete="current-password"
+          [(ngModel)]="passwordActual" required />
+
+        <label for="passwordNueva">Contraseña nueva</label>
+        <input
+          id="passwordNueva" name="passwordNueva" type="password" autocomplete="new-password"
+          [(ngModel)]="passwordNueva" #nueva="ngModel" required minlength="8" />
+        <small class="error" *ngIf="nueva.invalid && (nueva.dirty || nueva.touched)">
+          La contraseña debe tener al menos 8 caracteres.
+        </small>
+
+        <label for="passwordConfirmar">Confirmar contraseña nueva</label>
+        <input
+          id="passwordConfirmar" name="passwordConfirmar" type="password" autocomplete="new-password"
+          [(ngModel)]="passwordConfirmar" required />
+        <small class="error" *ngIf="passwordsNoCoinciden">Las contraseñas no coinciden.</small>
+
+        <button type="submit" [disabled]="formPassword.invalid || passwordsNoCoinciden || guardandoPassword">
+          {{ guardandoPassword ? 'Guardando...' : 'Cambiar contraseña' }}
+        </button>
+
+        <p *ngIf="avisoPassword" class="aviso" [class.aviso-ok]="avisoPassword.ok" [class.aviso-error]="!avisoPassword.ok">
+          {{ avisoPassword.texto }}
+        </p>
+      </form>
+    </section>
+
+  </ng-container>
+</div>

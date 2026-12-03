@@ -1,6 +1,6 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
 import { UsuarioService } from '../../core/services/usuario.service';
 import { UsuarioRespuesta } from '../../core/models/usuario.model';
 import { CatalogoService, TipoCatalogoApi } from '../../core/services/catalogo.service';
@@ -16,6 +16,7 @@ import { BotonDashboardComponent } from '../../shared/components/boton-dashboard
 
 export class GestionGeneralComponent implements OnInit {
   seccionActiva: 'usuarios' | 'empleados' | 'catalogos' = 'usuarios';
+  catalogoActivo: TipoCatalogoApi | 'configuracion-ley' = 'departamentos';
 
   mostrarModalUsuario: boolean = false;
   mostrarModalEmpleado: boolean = false;
@@ -26,12 +27,22 @@ export class GestionGeneralComponent implements OnInit {
   catalogos: any[] = [];
   departamentos: any[] = [];
   configuracionLey: any = null;
-  catalogoSeleccionadoTipo: 'todos' | TipoCatalogoApi = 'todos';
-  tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [];
-  jefaturas: UsuarioRespuesta[] = [];
+  cargandoConfiguracionLey = false;
+  guardandoConfiguracionLey = false;
+
+  configuracionLeyForm!: FormGroup;
+tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
+  { key: 'departamentos', label: 'Departamentos' },
+  { key: 'tipos-permiso', label: 'Tipos de permiso' },
+  { key: 'tipos-hora-extra', label: 'Tipos de horas extra' },
+  { key: 'motivos-liquidacion', label: 'Motivos de liquidación' },
+  { key: 'feriados', label: 'Feriados' },
+  { key: 'parametros', label: 'Parámetros' }
+];  jefaturas: UsuarioRespuesta[] = [];
 
   editandoCatalogoId: string | null = null;
   editandoTipoKey: TipoCatalogoApi | null = null;
+  editandoUsuarioId: string | null = null;
 
   usuarioForm!: FormGroup;
   empleadoForm!: FormGroup;
@@ -64,7 +75,7 @@ export class GestionGeneralComponent implements OnInit {
       salarioBase: [0, [Validators.required, Validators.min(0.01)]],
       tipoJornada: ['Diurna', Validators.required],
       fotoUrl: [''],
-      password: ['', [Validators.required, Validators.minLength(8)]],
+      password: [''],
       horario: this.fb.group({
         horaEntrada: ['08:00', Validators.required],
         horaSalida: ['17:00', Validators.required],
@@ -91,6 +102,14 @@ export class GestionGeneralComponent implements OnInit {
       valor: ['']
     });
 
+    this.configuracionLeyForm = this.fb.group({
+      cargasSociales: this.fb.array([]),
+      tramosRenta: this.fb.array([]),
+      preavisoTramos: this.fb.array([]),
+      cesantiaMenorUnAnio: this.fb.array([]),
+      cesantiaPorAnio: this.fb.array([])
+    });
+
     // Validación dinámica de la jefatura directa según el rol.
     const rolControl = this.usuarioForm.get('rol');
     const jefaturaControl = this.usuarioForm.get('jefaturaDirectaId');
@@ -114,15 +133,184 @@ export class GestionGeneralComponent implements OnInit {
     });
   }
 
+  get cargasSociales(): FormArray {
+  return this.configuracionLeyForm.get('cargasSociales') as FormArray;
+  }
+
+  get tramosRenta(): FormArray {
+    return this.configuracionLeyForm.get('tramosRenta') as FormArray;
+  }
+
+  get preavisoTramos(): FormArray {
+    return this.configuracionLeyForm.get('preavisoTramos') as FormArray;
+  }
+
+  get cesantiaMenorUnAnio(): FormArray {
+    return this.configuracionLeyForm.get('cesantiaMenorUnAnio') as FormArray;
+  }
+
+  get cesantiaPorAnio(): FormArray {
+    return this.configuracionLeyForm.get('cesantiaPorAnio') as FormArray;
+  }
+
+  agregarCargaSocial(): void {
+  this.cargasSociales.push(this.fb.group({
+    nombre: ['', Validators.required],
+    porcentaje: [0, [Validators.required, Validators.min(0)]]
+  }));
+  }
+
+  agregarTramoRenta(): void {
+    this.tramosRenta.push(this.fb.group({
+      desde: [0, [Validators.required, Validators.min(0)]],
+      hasta: [null],
+      porcentaje: [0, [Validators.required, Validators.min(0), Validators.max(100)]]
+    }));
+  }
+
+  agregarPreaviso(): void {
+    this.preavisoTramos.push(this.fb.group({
+      mesesDesde: [0, [Validators.required, Validators.min(0)]],
+      mesesHasta: [null],
+      dias: [0, [Validators.required, Validators.min(0)]]
+    }));
+  }
+
+  agregarCesantiaMenorAnio(): void {
+    this.cesantiaMenorUnAnio.push(this.fb.group({
+      mesesDesde: [0, [Validators.required, Validators.min(0)]],
+      mesesHasta: [null],
+      dias: [0, [Validators.required, Validators.min(0)]]
+    }));
+  }
+
+  agregarCesantiaPorAnio(): void {
+    this.cesantiaPorAnio.push(this.fb.group({
+      anios: [1, [Validators.required, Validators.min(1)]],
+      diasPorAnio: [0, [Validators.required, Validators.min(0)]]
+    }));
+  }
+
+  eliminarFila(lista: FormArray, indice: number): void {
+  lista.removeAt(indice);
+  }
+
+  cargarConfiguracionLey(): void {
+    this.cargandoConfiguracionLey = true;
+
+    this.catalogoService.obtenerConfiguracionLey().subscribe({
+      next: (res: any) => {
+        const config = res?.resultado ?? res?.data ?? res;
+
+        const obtener = (obj: any, campo: string) =>
+          obj?.[campo] ?? obj?.[campo.charAt(0).toUpperCase() + campo.slice(1)];
+
+        this.configuracionLeyForm.setControl(
+          'cargasSociales',
+          this.fb.array((obtener(config, 'cargasSociales') ?? []).map((x: any) =>
+            this.fb.group({
+              nombre: [obtener(x, 'nombre'), Validators.required],
+              porcentaje: [obtener(x, 'porcentaje'), [Validators.required, Validators.min(0)]]
+            })
+          ))
+        );
+
+        this.configuracionLeyForm.setControl(
+          'tramosRenta',
+          this.fb.array((obtener(config, 'tramosRenta') ?? []).map((x: any) =>
+            this.fb.group({
+              desde: [obtener(x, 'desde'), Validators.required],
+              hasta: [obtener(x, 'hasta')],
+              porcentaje: [obtener(x, 'porcentaje'), [Validators.required, Validators.min(0), Validators.max(100)]]
+            })
+          ))
+        );
+
+        this.configuracionLeyForm.setControl(
+          'preavisoTramos',
+          this.fb.array((obtener(config, 'preavisoTramos') ?? []).map((x: any) =>
+            this.fb.group({
+              mesesDesde: [obtener(x, 'mesesDesde'), Validators.required],
+              mesesHasta: [obtener(x, 'mesesHasta')],
+              dias: [obtener(x, 'dias'), [Validators.required, Validators.min(0)]]
+            })
+          ))
+        );
+
+        this.configuracionLeyForm.setControl(
+          'cesantiaMenorUnAnio',
+          this.fb.array((obtener(config, 'cesantiaMenorUnAnio') ?? []).map((x: any) =>
+            this.fb.group({
+              mesesDesde: [obtener(x, 'mesesDesde'), Validators.required],
+              mesesHasta: [obtener(x, 'mesesHasta')],
+              dias: [obtener(x, 'dias'), [Validators.required, Validators.min(0)]]
+            })
+          ))
+        );
+
+        this.configuracionLeyForm.setControl(
+          'cesantiaPorAnio',
+          this.fb.array((obtener(config, 'cesantiaPorAnio') ?? []).map((x: any) =>
+            this.fb.group({
+              anios: [obtener(x, 'anios'), [Validators.required, Validators.min(1)]],
+              diasPorAnio: [obtener(x, 'diasPorAnio'), [Validators.required, Validators.min(0)]]
+            })
+          ))
+        );
+
+        this.configuracionLey = config;
+        this.cargandoConfiguracionLey = false;
+      },
+      error: (err) => {
+        console.error('Error al cargar configuración de ley:', err);
+        alert('No fue posible cargar la configuración de ley laboral.');
+        this.cargandoConfiguracionLey = false;
+      }
+    });
+  }
+
+  guardarConfiguracionLey(): void {
+    if (this.configuracionLeyForm.invalid) {
+      this.configuracionLeyForm.markAllAsTouched();
+      alert('Revisa los campos de la configuración antes de guardar.');
+      return;
+    }
+
+    const dto = this.configuracionLeyForm.getRawValue();
+
+    this.guardandoConfiguracionLey = true;
+
+    this.catalogoService.guardarConfiguracionLey(dto).subscribe({
+      next: () => {
+        alert('¡Configuración de ley laboral guardada correctamente!');
+        this.guardandoConfiguracionLey = false;
+        this.cargarConfiguracionLey();
+      },
+      error: (err) => {
+        console.error('Error al guardar configuración:', err);
+        alert(err.error?.mensaje || 'No fue posible guardar la configuración.');
+        this.guardandoConfiguracionLey = false;
+      }
+    });
+  }
+
   cambiarSeccion(seccion: 'usuarios' | 'empleados' | 'catalogos'): void {
     this.seccionActiva = seccion;
+
     if (seccion === 'usuarios') this.cargarUsuarios();
+
     if (seccion === 'empleados') this.cargarEmpleados();
-    if (seccion === 'catalogos') this.cargarCatalogos();
+
+    if (seccion === 'catalogos') {
+      this.cargarCatalogos();
+      this.cargarConfiguracionLey();
+    }
   }
 
   abrirModal(): void {
     if (this.seccionActiva === 'usuarios') {
+      
+      this.editandoUsuarioId = null; // Limpiar modo edición
       this.mostrarModalUsuario = true;
       this.usuarioForm.reset({
         rol: 'Empleado',
@@ -142,7 +330,7 @@ export class GestionGeneralComponent implements OnInit {
       this.editandoTipoKey = null;
       this.mostrarModalCatalogo = true;
       this.catalogoForm.reset({
-        tipoCatalogo: 'departamentos',
+        tipoCatalogo: this.catalogoActivo,
         nombre: '',
         descripcion: '',
         fecha: '',
@@ -155,10 +343,12 @@ export class GestionGeneralComponent implements OnInit {
     }
   }
 
-  editarCatalogo(cat: any): void {
-    this.editandoCatalogoId = cat.id ?? null;
-    this.editandoTipoKey = cat.tipoKey ?? null;
-    const raw = cat.raw || {};
+ editarCatalogo(cat: any): void {
+  this.editandoCatalogoId = cat.id ?? null;
+  this.editandoTipoKey = cat.tipoKey ?? null;
+  this.catalogoActivo = cat.tipoKey;
+
+  const raw = cat.raw || {};
 
     this.catalogoForm.patchValue({
       tipoCatalogo: cat.tipoKey || 'departamentos',
@@ -182,6 +372,7 @@ export class GestionGeneralComponent implements OnInit {
     this.mostrarModalUsuario = false;
     this.mostrarModalEmpleado = false;
     this.mostrarModalCatalogo = false;
+    this.editandoUsuarioId = null;
     this.editandoCatalogoId = null;
     this.editandoTipoKey = null;
   }
@@ -219,6 +410,7 @@ export class GestionGeneralComponent implements OnInit {
           nombre: u.nombre || u.Nombre,
           correo: u.correo || u.Correo,
           rol: u.rol || u.Rol,
+          departamentoId: u.departamentoId || u.DepartamentoId,
           estado: u.estado || u.Estado
         }));
 
@@ -229,6 +421,8 @@ export class GestionGeneralComponent implements OnInit {
         console.error('Error al cargar usuarios:', err);
       }
     });
+
+    
   }
 
   cargarEmpleados(): void {
@@ -247,6 +441,13 @@ export class GestionGeneralComponent implements OnInit {
       this.jefaturas = [];
     }
   });
+}
+obtenerNombreDepartamento(departamentoId: string): string {
+  const departamento = this.departamentos.find(
+    d => d.id === departamentoId
+  );
+
+  return departamento?.nombre || 'No asignado';
 }
 
 get jefaturasFiltradas(): UsuarioRespuesta[] {
@@ -334,17 +535,6 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
           ...parametros
         ];
 
-        const mapaTipos = new Map<TipoCatalogoApi, string>();
-        for (const item of this.catalogos) {
-          if (item.tipoKey && !mapaTipos.has(item.tipoKey)) {
-            mapaTipos.set(item.tipoKey, item.tipoCatalogo);
-          }
-        }
-        this.tiposCatalogoFiltro = Array.from(mapaTipos.entries()).map(([key, label]) => ({
-          key,
-          label
-        }));
-
         this.cdr.detectChanges();
       },
       error: (err) => console.error('Error al cargar catálogos:', err)
@@ -352,8 +542,22 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
   }
 
   guardarUsuario(): void {
+    const passwordControl = this.usuarioForm.get('password');
+
+    // La contraseña es obligatoria únicamente al crear un usuario
+    if (this.editandoUsuarioId) {
+      passwordControl?.clearValidators();
+    } else {
+      passwordControl?.setValidators([
+        Validators.required,
+        Validators.minLength(8)
+      ]);
+    }
+
+    passwordControl?.updateValueAndValidity();
+
     if (this.usuarioForm.invalid) {
-    this.usuarioForm.markAllAsTouched();
+      this.usuarioForm.markAllAsTouched();
 
       const nombresCampos: { [key: string]: string } = {
         identificacion: 'Identificación',
@@ -374,30 +578,92 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
         .map(campo => nombresCampos[campo] || campo);
 
       alert('Revisa los siguientes campos: ' + camposInvalidos.join(', '));
-
-    return;
-  }
+      return;
+    }
 
     const raw = this.usuarioForm.value;
+
     const payload = {
       ...raw,
       jefaturaDirectaId: raw.jefaturaDirectaId?.toString().trim()
         ? raw.jefaturaDirectaId.toString().trim()
         : null,
-      fotoUrl: raw.fotoUrl?.toString().trim() ? raw.fotoUrl.toString().trim() : null,
+      fotoUrl: raw.fotoUrl?.toString().trim()
+        ? raw.fotoUrl.toString().trim()
+        : null,
       salarioBase: Number(raw.salarioBase)
     };
 
-    this.usuarioService.crear(payload).subscribe({
-      next: () => {
-        alert('¡Usuario creado con éxito!');
-        this.cerrarModal();
-        this.cargarUsuarios();
-        this.cargarJefaturas();
+    if (this.editandoUsuarioId) {
+      const { password, ...datosActualizar } = payload;
+
+      this.usuarioService.actualizar(
+        this.editandoUsuarioId,
+        datosActualizar
+      ).subscribe({
+        next: () => {
+          alert('¡Usuario actualizado con éxito!');
+          this.cerrarModal();
+          this.cargarUsuarios();
+          this.cargarJefaturas();
+        },
+        error: (err) => {
+          console.error('Error al actualizar usuario:', err);
+          alert(err.error?.mensaje || 'Error al actualizar el usuario');
+        }
+      });
+
+    } else {
+      this.usuarioService.crear(payload).subscribe({
+        next: () => {
+          alert('¡Usuario creado con éxito!');
+          this.cerrarModal();
+          this.cargarUsuarios();
+          this.cargarJefaturas();
+        },
+        error: (err) => {
+          console.error('Error al crear usuario:', err);
+          alert(err.error?.mensaje || 'Error al guardar el usuario');
+        }
+      });
+    }
+  }
+
+  editarUsuario(usuario: any): void {
+    const id = usuario.id || usuario.Id;
+
+    this.usuarioService.obtenerPorId(id).subscribe({
+      next: (u: any) => {
+        this.editandoUsuarioId = id;
+
+        this.usuarioForm.patchValue({
+          identificacion: u.identificacion ?? u.Identificacion,
+          nombre: u.nombre ?? u.Nombre,
+          correo: u.correo ?? u.Correo,
+          rol: u.rol ?? u.Rol,
+          departamentoId: u.departamentoId ?? u.DepartamentoId,
+          puesto: u.puesto ?? u.Puesto,
+          jefaturaDirectaId: u.jefaturaDirectaId ?? u.JefaturaDirectaId,
+          fechaIngreso: (u.fechaIngreso ?? u.FechaIngreso)?.substring(0, 10),
+          salarioBase: u.salarioBase ?? u.SalarioBase,
+          tipoJornada: u.tipoJornada ?? u.TipoJornada,
+          fotoUrl: u.fotoUrl ?? u.FotoUrl,
+          password: '',
+          horario: {
+            horaEntrada: u.horario?.horaEntrada ?? u.Horario?.HoraEntrada,
+            horaSalida: u.horario?.horaSalida ?? u.Horario?.HoraSalida,
+            diasLaborales: u.horario?.diasLaborales ?? u.Horario?.DiasLaborales
+          }
+        });
+
+        this.usuarioForm.get('password')?.clearValidators();
+        this.usuarioForm.get('password')?.updateValueAndValidity();
+
+        this.mostrarModalUsuario = true;
       },
       error: (err) => {
-        console.error('Error al crear usuario:', err);
-        alert(err.error?.mensaje || 'Error al guardar el usuario');
+        console.error('Error al obtener usuario:', err);
+        alert(err.error?.mensaje || 'No fue posible cargar el usuario.');
       }
     });
   }

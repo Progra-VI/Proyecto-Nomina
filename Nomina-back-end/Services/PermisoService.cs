@@ -23,13 +23,6 @@ public class PermisoService
         _vacaciones = vacaciones;
     }
 
-    public PermisoService(PermisoRepository repo, UsuarioRepository usuarios, TipoPermisoRepository tipos)
-    {
-        _repo = repo;
-        _usuarios = usuarios;
-        _tipos = tipos;
-    }
-
     // ---------- Crear / editar / cancelar (solicitante) ----------
 
     public async Task<(Resultado r, PermisoRespuestaDto? permiso)> Crear(string usuarioId, PermisoGuardarDto dto)
@@ -49,7 +42,8 @@ public class PermisoService
             FechaInicio = inicio,
             FechaFin = fin,
             Motivo = dto.Motivo.Trim(),
-            ConGoce = dto.ConGoce,
+            ConGoce = false,
+            GoceSalarialDefinido = false,
             Estado = EstadosSolicitud.Pendiente,
             FechaCreacion = ahora,
             Historial =
@@ -79,7 +73,6 @@ public class PermisoService
         s.FechaInicio = inicio;
         s.FechaFin = fin;
         s.Motivo = dto.Motivo.Trim();
-        s.ConGoce = dto.ConGoce;
 
         if (!await _repo.ActualizarSiPendiente(s))
             return (Resultado.Fallo("La solicitud ya fue resuelta y no puede modificarse.", 409), null);
@@ -131,6 +124,34 @@ public class PermisoService
         return await _repo.CambiarEstadoSiPendiente(id, nuevoEstado, jefeId, obs, cambio)
             ? Resultado.Exito()
             : Resultado.Fallo("La solicitud ya fue resuelta y no puede cambiar de estado.", 409);
+    }
+
+        // ---------- Clasificación salarial (RRHH) ----------
+
+    public async Task<Resultado> ClasificarGoce(
+        string id, bool conGoce, string responsableId)
+    {
+        var permiso = await _repo.ObtenerPorId(id);
+
+        if (permiso == null)
+            return Resultado.Fallo("Solicitud no encontrada.", 404);
+
+        if (permiso.Estado != EstadosSolicitud.Aprobada)
+            return Resultado.Fallo(
+                "Solo se pueden clasificar permisos aprobados.", 409);
+
+        if (permiso.GoceSalarialDefinido)
+            return Resultado.Fallo(
+                "La condición salarial de este permiso ya fue definida.", 409);
+
+        var actualizado = await _repo.ClasificarGoceSalarial(
+            id, conGoce, responsableId);
+
+        if (!actualizado)
+            return Resultado.Fallo(
+                "No fue posible clasificar el permiso. Puede que ya haya sido clasificado.", 409);
+
+        return Resultado.Exito();
     }
 
     // ---------- Consultas ----------
@@ -191,6 +212,92 @@ public class PermisoService
         if (!FechaValida(dto.FechaInicio) || !FechaValida(dto.FechaFin))
             return (Resultado.Fallo("Fecha inválida."), default, default);
 
+        var inicioLocal = DateTime.ParseExact(
+        $"{dto.FechaInicio} {dto.HoraInicio}",
+        "yyyy-MM-dd HH:mm",
+        CultureInfo.InvariantCulture);
+
+        var finLocal = DateTime.ParseExact(
+        $"{dto.FechaFin} {dto.HoraFin}",
+        "yyyy-MM-dd HH:mm",
+        CultureInfo.InvariantCulture);
+
+        if (finLocal <= inicioLocal)
+            return (Resultado.Fallo(
+                "La fecha y hora de fin debe ser posterior al inicio."), default, default);
+
+                    // Obtener el horario registrado del empleado
+        var usuario = await _usuarios.ObtenerPorId(usuarioId);
+
+        if (usuario == null)
+            return (Resultado.Fallo("No se encontró el empleado.", 404), default, default);
+
+        if (usuario.Horario == null ||
+            string.IsNullOrWhiteSpace(usuario.Horario.HoraEntrada) ||
+            string.IsNullOrWhiteSpace(usuario.Horario.HoraSalida) ||
+            usuario.Horario.DiasLaborales == null ||
+            usuario.Horario.DiasLaborales.Count == 0)
+        {
+            return (Resultado.Fallo(
+                "El empleado no tiene un horario laboral configurado."), default, default);
+        }
+
+        if (!TimeSpan.TryParseExact(usuario.Horario.HoraEntrada, @"hh\:mm",
+                CultureInfo.InvariantCulture, out var horaEntrada) ||
+            !TimeSpan.TryParseExact(usuario.Horario.HoraSalida, @"hh\:mm",
+                CultureInfo.InvariantCulture, out var horaSalida))
+        {
+            return (Resultado.Fallo(
+                "El horario laboral del empleado no es válido."), default, default);
+        }
+
+        // Determinar si el turno cruza la medianoche
+        bool jornadaNocturna = horaSalida <= horaEntrada;
+
+        DateTime ObtenerInicioJornada(DateTime fechaHora)
+        {
+            var inicioJornada = fechaHora.Date.Add(horaEntrada);
+
+            if (jornadaNocturna)
+            {
+                var finJornada = inicioJornada.AddDays(1)
+                    .Add(horaSalida);
+
+                if (fechaHora <= finJornada && fechaHora < inicioJornada)
+                    inicioJornada = inicioJornada.AddDays(-1);
+            }
+
+            return inicioJornada;
+        }
+
+        bool DentroDelHorario(DateTime fechaHora, bool esInicio)
+        {
+            var inicioJornada = ObtenerInicioJornada(fechaHora);
+            var finJornada = jornadaNocturna
+                ? inicioJornada.AddDays(1).Add(horaSalida)
+                : inicioJornada.Add(horaSalida);
+
+            var diaLaboral = HoraCR.DiaSemana(inicioJornada);
+
+            return usuario.Horario.DiasLaborales.Contains(diaLaboral)
+                && fechaHora >= inicioJornada
+                && (esInicio ? fechaHora < finJornada : fechaHora <= finJornada);
+        }
+
+        if (!DentroDelHorario(inicioLocal, true))
+        {
+            return (Resultado.Fallo(
+                "La hora de inicio debe estar dentro del horario laboral del empleado."),
+                default, default);
+        }
+
+        if (!DentroDelHorario(finLocal, false))
+        {
+            return (Resultado.Fallo(
+                "La hora de finalización debe estar dentro del horario laboral del empleado."),
+                default, default);
+        }
+
         var inicio = HoraCR.AUtc(dto.FechaInicio, dto.HoraInicio);
         var fin = HoraCR.AUtc(dto.FechaFin, dto.HoraFin);
 
@@ -238,6 +345,9 @@ public class PermisoService
                 HoraFin = fin.ToString("HH:mm"),
                 Motivo = s.Motivo,
                 ConGoce = s.ConGoce,
+                GoceSalarialDefinido = s.GoceSalarialDefinido,
+                ResponsableGoceSalarialId = s.ResponsableGoceSalarialId,
+                FechaDefinicionGoce = s.FechaDefinicionGoce,
                 Estado = s.Estado,
                 AprobadorId = s.AprobadorId,
                 AprobadorNombre = apr?.Nombre,

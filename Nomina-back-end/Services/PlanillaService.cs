@@ -203,16 +203,25 @@ public class PlanillaService
             var laboral = u.Horario.DiasLaborales.Contains(HoraCR.DiaSemana(d)) && !c.Feriados.Contains(texto);
             if (!laboral) continue;
 
-            var permisosDia = permisos.Where(x => x.FechaInicio < fin && x.FechaFin > ini).ToList();
-
-            // Permisos sin goce: se descuenta la fracción de jornada cubierta
+            // Permisos sin goce: calcular según el turno completo del empleado
             var entrada = HoraCR.AUtc(texto, u.Horario.HoraEntrada);
             var salida = HoraCR.AUtc(texto, u.Horario.HoraSalida);
+
+            // Si la jornada cruza medianoche, la salida corresponde al día siguiente.
+            if (salida <= entrada)
+                salida = salida.AddDays(1);
+
             var jornada = (salida - entrada).TotalHours;
+
+            // Buscar permisos que coincidan con cualquier parte del turno.
+            var permisosDia = permisos
+                .Where(x => x.FechaInicio < salida && x.FechaFin > entrada)
+                .ToList();
 
             if (jornada > 0)
             {
-                var horasSinGoce = permisosDia.Where(x => !x.ConGoce)
+                var horasSinGoce = permisosDia
+                    .Where(x => x.GoceSalarialDefinido && !x.ConGoce)
                     .Sum(x => Solape(x.FechaInicio, x.FechaFin, entrada, salida));
 
                 if (horasSinGoce > 0)
