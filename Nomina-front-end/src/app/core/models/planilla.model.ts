@@ -1,17 +1,19 @@
-export interface PlanillaCrearRequest {
+export type EstadoPlanilla = 'Borrador' | 'Calculada' | 'Aprobada' | 'Pagada';
+
+export interface PlanillaCrearDto {
   anio: number;
   mes: number;
   quincena?: number | null;
 }
 
-export interface PlanillaRespuesta {
-  id: string | null;
+export interface PlanillaRespuestaDto {
+  id: string;
   anio: number;
   mes: number;
   quincena?: number | null;
   desde: string;
   hasta: string;
-  estado: string; // Borrador | Calculada | Aprobada | Pagada
+  estado: EstadoPlanilla;
   empleados: number;
   totalIngresos: number;
   totalDeducciones: number;
@@ -19,16 +21,16 @@ export interface PlanillaRespuesta {
   fechaCalculo?: string | null;
 }
 
-export interface LineaCarga {
+export interface LineaCargaDto {
   nombre: string;
   porcentaje: number;
   monto: number;
 }
 
-export interface Boleta {
-  id: string | null;
+export interface BoletaDto {
+  id: string;
   planillaId: string;
-  estadoPlanilla: string;
+  estadoPlanilla: EstadoPlanilla;
   anio: number;
   mes: number;
   quincena?: number | null;
@@ -51,14 +53,28 @@ export interface Boleta {
   totalIngresos: number;
   deduccionAusencias: number;
   deduccionPermisos: number;
-  cargasSociales: LineaCarga[];
+  cargasSociales: LineaCargaDto[];
   totalCargas: number;
   impuestoRenta: number;
   totalDeducciones: number;
   salarioNeto: number;
 }
 
-export interface PlanillaDetalle {
-  planilla: PlanillaRespuesta;
-  boletas: Boleta[];
+export interface PlanillaDetalleDto {
+  planilla: PlanillaRespuestaDto;
+  boletas: BoletaDto[];
+}
+
+export interface ReporteDepartamentoDto {
+  departamentoId: string;
+  departamento: string;
+  empleados: number;
+  totalIngresos: number;
+  totalDeducciones: number;
+  totalNeto: number;
+}
+
+export interface ReportePlanillaDto {
+  planilla: PlanillaRespuestaDto;
+  porDepartamento: ReporteDepartamentoDto[];
 }
