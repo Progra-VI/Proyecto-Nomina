@@ -1,3 +1,4 @@
+using Nomina_back_end.DTOs;
 using Nomina_back_end.Entities;
 using Nomina_back_end.Repositories;
 
@@ -199,5 +200,52 @@ public class UsuarioService
         var digitos = valor.Replace("-", "");
 
         return $"{digitos[0]}-{digitos.Substring(1, 4)}-{digitos.Substring(5, 4)}";
+    }
+
+    public async Task<(Resultado r, MiCuentaDto? cuenta)> ObtenerMiCuenta(string usuarioId)
+    {
+        var u = await _repo.ObtenerPorId(usuarioId);
+        if (u == null || u.Estado != EstadosUsuario.Activo)
+            return (Resultado.Fallo("Usuario no válido.", 401), null);
+
+        var depto = await _departamentos.ObtenerPorId(u.DepartamentoId);
+        var jefe = u.JefaturaDirectaId == null ? null : await _repo.ObtenerPorId(u.JefaturaDirectaId);
+
+        return (Resultado.Exito(), new MiCuentaDto
+        {
+            Id = u.Id,
+            Identificacion = u.Identificacion,
+            Nombre = u.Nombre,
+            Correo = u.Correo,
+            CorreoContacto = u.CorreoContacto,
+            Telefono = u.Telefono,
+            Rol = u.Rol,
+            Departamento = depto?.Nombre ?? "Sin departamento",
+            Puesto = u.Puesto,
+            JefaturaDirecta = jefe?.Nombre,
+            FechaIngreso = u.FechaIngreso,
+            TipoJornada = u.TipoJornada,
+            Horario = new HorarioDto
+            {
+                HoraEntrada = u.Horario.HoraEntrada,
+                HoraSalida = u.Horario.HoraSalida,
+                DiasLaborales = u.Horario.DiasLaborales
+            },
+            FotoUrl = u.FotoUrl,
+            DebeCambiarPassword = u.DebeCambiarPassword
+        });
+    }
+
+    public async Task<Resultado> ActualizarMiCuenta(string usuarioId, MiCuentaActualizarDto dto)
+    {
+        var u = await _repo.ObtenerPorId(usuarioId);
+        if (u == null || u.Estado != EstadosUsuario.Activo)
+            return Resultado.Fallo("Usuario no válido.", 401);
+
+        var telefono = string.IsNullOrWhiteSpace(dto.Telefono) ? null : dto.Telefono.Trim();
+        var correo = string.IsNullOrWhiteSpace(dto.CorreoContacto) ? null : dto.CorreoContacto.Trim().ToLower();
+
+        await _repo.ActualizarContacto(usuarioId, telefono, correo);
+        return Resultado.Exito();
     }
 }

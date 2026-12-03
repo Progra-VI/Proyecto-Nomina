@@ -1,0 +1,163 @@
+
+.mi-cuenta {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0;
+}
+
+.volver {
+  display: inline-block;
+  margin-bottom: 20px;
+  color: #2b6cb0;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.volver:hover {
+  text-decoration: underline;
+}
+
+h1 {
+  color: #1a202c;
+  margin-bottom: 0.5rem;
+}
+
+.tarjeta {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  border-left: 4px solid #2b6cb0;
+  margin-bottom: 1.5rem;
+}
+
+.tarjeta h2 {
+  color: #2d3748;
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.ayuda {
+  color: #718096;
+  font-size: 0.9rem;
+  margin: 4px 0 16px;
+  display: block;
+}
+
+.estado {
+  color: #718096;
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px 24px;
+  margin: 0;
+}
+
+.datos dt {
+  font-size: 0.85rem;
+  color: #718096;
+}
+
+.datos dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+  color: #2d3748;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 480px;
+}
+
+label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #2d3748;
+  margin-top: 8px;
+}
+
+input {
+  padding: 10px 12px;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  color: #2d3748;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input:focus {
+  outline: none;
+  border-color: #2b6cb0;
+  box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.12);
+}
+
+input.ng-invalid.ng-touched {
+  border-color: #d64545;
+}
+
+button {
+  align-self: flex-start;
+  margin-top: 14px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  background: #2b6cb0;
+  color: white;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+button:hover:not(:disabled) {
+  background: #2c5282;
+}
+
+button:disabled {
+  background: #a0aec0;
+  cursor: not-allowed;
+}
+
+.error {
+  color: #c53030;
+  font-size: 0.82rem;
+}
+
+.aviso {
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+}
+
+.aviso-ok {
+  background: #e6f6ec;
+  color: #17653a;
+}
+
+.aviso-error {
+  background: #fdeaea;
+  color: #9b2222;
+}
+
+@media (max-width: 600px) {
+  .mi-cuenta {
+    padding: 0;
+  }
+
+  .tarjeta {
+    padding: 1rem;
+  }
+
+  form {
+    max-width: 100%;
+  }
+
+  .datos {
+    grid-template-columns: 1fr;
+  }
+}

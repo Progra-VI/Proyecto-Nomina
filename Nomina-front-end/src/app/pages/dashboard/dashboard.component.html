@@ -11,7 +11,9 @@
       <a routerLink="/permisos" routerLinkActive="activo">📝 Permisos</a>
       <a routerLink="/vacaciones" routerLinkActive="activo">🏖️ Vacaciones</a>
       <a routerLink="/horas-extras" routerLinkActive="activo">⚡ Horas Extras</a>
+      <a routerLink="/mi-cuenta" routerLinkActive="activo">👤 Mi Cuenta</a>
 
+           
       @if(tieneRol(['RRHH'])) {
         <div class="separador">Administración</div>
         <a routerLink="/liquidacion" routerLinkActive="activo">📄 Liquidación</a>
@@ -52,6 +54,16 @@
           <h3>⚡ Horas Extras</h3>
           <p>Registro y aprobación de horas adicionales</p>
         </div>
+
+           <div class="tarjeta" routerLink="/horas-extras" style="cursor: pointer;">
+          <h3>⚡ Horas Extras</h3>
+          <p>Registro y aprobación de horas adicionales</p>
+        </div>
+        <div class="tarjeta" routerLink="/mi-cuenta" style="cursor: pointer;">
+          <h3>👤 Mi Cuenta</h3>
+          <p>Tu información, datos de contacto y contraseña</p>
+        </div>
+
         @if(tieneRol(['RRHH'])) {
           <div class="tarjeta">
             <h3>💰 Planilla</h3>
