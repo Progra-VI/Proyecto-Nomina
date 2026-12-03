@@ -20,6 +20,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/dashboard/dashboard.component').then(m => m.DashboardComponent)
       },
       {
+        path: 'mi-cuenta',
+        loadComponent: () => import('./pages/mi-cuenta/mi-cuenta.component').then(m => m.MiCuentaComponent)
+      },
+      {
         path: 'gestion-general',
         loadComponent: () => import('./pages/gestion-general/gestion-general.component').then(m => m.GestionGeneralComponent),
         canActivate: [RolGuard],

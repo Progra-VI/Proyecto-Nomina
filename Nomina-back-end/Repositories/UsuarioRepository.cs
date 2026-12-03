@@ -116,4 +116,16 @@ public class UsuarioRepository
         var r = await _usuarios.UpdateOneAsync(x => x.Id == id, update);
         return r.MatchedCount > 0;
     }
+
+    public async Task<bool> ActualizarContacto(string id, string? telefono, string? correoContacto)
+    {
+        var update = Builders<Usuario>.Update
+            .Set(x => x.Telefono, telefono)
+            .Set(x => x.CorreoContacto, correoContacto)
+            .Set(x => x.FechaActualizacion, DateTime.UtcNow);
+
+        var r = await _usuarios.UpdateOneAsync(x => x.Id == id, update);
+        return r.MatchedCount > 0;
+    }
 }
+
