@@ -26,12 +26,17 @@ export class PlanillaComponent implements OnInit {
   cargando = false;
   mensaje = '';
   error = '';
+  boletaAbierta: string | null = null;
 
   nuevaPlanilla: PlanillaCrearDto = {
     anio: new Date().getFullYear(),
     mes: new Date().getMonth() + 1,
     quincena: null
   };
+
+  toggleBoleta(id: string): void {
+  this.boletaAbierta = this.boletaAbierta === id ? null : id;
+}
 
   ngOnInit(): void {
     this.cargarPlanillas();
@@ -83,8 +88,8 @@ export class PlanillaComponent implements OnInit {
       next: () => {
         this.mensaje = 'Planilla calculada correctamente.';
         this.cargarPlanillas();
-        if (this.detalleSeleccionado?.planilla.id === id) this.verDetalle(id);
-        if (this.reporteSeleccionado?.planilla.id === id) this.verReporte(id);
+       if (this.detalleSeleccionado?.planilla.id === id) this.verDetalle(id, false);
+        if (this.reporteSeleccionado?.planilla.id === id) this.verReporte(id, false);
       },
       error: (err) => {
         this.error = err?.error?.mensaje || 'No se pudo calcular la planilla.';
@@ -120,33 +125,25 @@ export class PlanillaComponent implements OnInit {
     });
   }
 
-  verDetalle(id: string): void {
-    this.limpiarAlertas();
-    this.reporteSeleccionado = null;
+verDetalle(id: string, limpiar = true): void {
+  if (limpiar) this.limpiarAlertas();
+  this.reporteSeleccionado = null;
 
-    this.service.obtenerDetalle(id).subscribe({
-      next: (det) => {
-        this.detalleSeleccionado = det;
-      },
-      error: (err) => {
-        this.error = err?.error?.mensaje || 'No se pudo cargar el detalle de boletas.';
-      }
-    });
-  }
+  this.service.obtenerDetalle(id).subscribe({
+    next: (det) => (this.detalleSeleccionado = det),
+    error: (err) => (this.error = err?.error?.mensaje || 'No se pudo cargar el detalle de boletas.')
+  });
+}
 
-  verReporte(id: string): void {
-    this.limpiarAlertas();
-    this.detalleSeleccionado = null;
+verReporte(id: string, limpiar = true): void {
+  if (limpiar) this.limpiarAlertas();
+  this.detalleSeleccionado = null;
 
-    this.service.obtenerReporte(id).subscribe({
-      next: (rep) => {
-        this.reporteSeleccionado = rep;
-      },
-      error: (err) => {
-        this.error = err?.error?.mensaje || 'No se pudo cargar el reporte por departamento.';
-      }
-    });
-  }
+  this.service.obtenerReporte(id).subscribe({
+    next: (rep) => (this.reporteSeleccionado = rep),
+    error: (err) => (this.error = err?.error?.mensaje || 'No se pudo cargar el reporte por departamento.')
+  });
+}
 
   descargarPdf(p: PlanillaRespuestaDto): void {
     this.limpiarAlertas();

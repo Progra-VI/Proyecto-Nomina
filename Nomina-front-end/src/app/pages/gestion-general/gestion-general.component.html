@@ -86,9 +86,9 @@
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h3>Gestión de Catálogos</h3>
 
-    <button class="btn btn-primary btn-sm" (click)="abrirModal()">
-      + Nuevo Catálogo
-    </button>
+    <button class="btn btn-primary btn-sm" *ngIf="catalogoActivo !== 'configuracion-ley'" (click)="abrirModal()">
+  + Nuevo Catálogo
+</button>
   </div>
 
   
@@ -522,26 +522,45 @@
 
           <!-- Campos para PARÁMETROS -->
           <ng-container *ngIf="catalogoForm.get('tipoCatalogo')?.value === 'parametros'; else camposCatalogoEstandar">
-            <div class="mb-3">
-              <label class="form-label">Clave (minúsculas, números, punto o guion bajo)</label>
-              <input
-                type="text"
-                class="form-control"
-                formControlName="clave"
-                [readonly]="!!editandoCatalogoId"
-                placeholder="ej. porcentaje_aguinaldo">
-            </div>
+  <div class="mb-3">
+    <label class="form-label">Clave técnica (minúsculas, números, punto o guion bajo)</label>
+    <input
+      type="text"
+      class="form-control"
+      formControlName="clave"
+      [readonly]="!!editandoCatalogoId"
+      placeholder="ej. planilla.periodos_por_mes">
+  </div>
 
-            <div class="mb-3">
-              <label class="form-label">Valor</label>
-              <input type="text" class="form-control" formControlName="valor" placeholder="Valor del parámetro">
-            </div>
+  <div class="alert alert-light border py-2" *ngIf="infoParametroActual as info">
+    <strong>{{ info.grupo }} · {{ info.etiqueta }}</strong>
+    <div class="small text-muted" *ngIf="info.ayuda">{{ info.ayuda }}</div>
+  </div>
 
-            <div class="mb-3">
-              <label class="form-label">Descripción</label>
-              <textarea class="form-control" formControlName="descripcion" rows="2"></textarea>
-            </div>
-          </ng-container>
+  <div class="mb-3">
+    <label class="form-label">
+      Valor
+      <span *ngIf="infoParametroActual?.unidad">({{ infoParametroActual?.unidad }})</span>
+    </label>
+
+    <select
+      class="form-select"
+      formControlName="valor"
+      *ngIf="infoParametroActual?.opciones as opciones; else valorLibre">
+      <option value="" disabled>Seleccione una opción</option>
+      <option *ngFor="let o of opciones" [value]="o.valor">{{ o.texto }}</option>
+    </select>
+
+    <ng-template #valorLibre>
+      <input type="number" step="any" class="form-control" formControlName="valor" placeholder="Valor del parámetro">
+    </ng-template>
+  </div>
+
+  <div class="mb-3">
+    <label class="form-label">Descripción</label>
+    <textarea class="form-control" formControlName="descripcion" rows="2"></textarea>
+  </div>
+</ng-container>
 
           <!-- Campos para DEPARTAMENTOS, FERIADOS, MOTIVOS, HORAS EXTRA Y PERMISOS -->
           <ng-template #camposCatalogoEstandar>
