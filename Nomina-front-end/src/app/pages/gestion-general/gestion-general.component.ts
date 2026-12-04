@@ -5,7 +5,7 @@ import { UsuarioService } from '../../core/services/usuario.service';
 import { UsuarioRespuesta } from '../../core/models/usuario.model';
 import { CatalogoService, TipoCatalogoApi } from '../../core/services/catalogo.service';
 import { BotonDashboardComponent } from '../../shared/components/boton-dashboard/boton-dashboard.component';
-
+import { infoParametro, ParametroInfo, PARAMETROS_INFO } from '../../core/models/parametros-info';
 @Component({
   selector: 'app-gestion-general',
   standalone: true,
@@ -463,6 +463,12 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
   return this.jefaturas;
 }
 
+get infoParametroActual(): ParametroInfo | null {
+  if (this.catalogoForm.get('tipoCatalogo')?.value !== 'parametros') return null;
+  const clave = String(this.catalogoForm.get('clave')?.value ?? '').trim().toLowerCase();
+  return PARAMETROS_INFO[clave] ?? null;
+}
+
   cargarCatalogos(): void {
     this.catalogoService.obtenerTodosLosCatalogos().subscribe({
       next: (res) => {
@@ -517,14 +523,20 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
           raw: p
         }));
 
-        const parametros = this.extraerLista(res.parametros).map((pa: any) => ({
-          id: pa.clave || pa.Clave,
-          tipoKey: 'parametros' as TipoCatalogoApi,
-          tipoCatalogo: 'Parámetro',
-          nombre: `${pa.clave || pa.Clave} (${pa.valor ?? pa.Valor})`,
-          descripcion: pa.descripcion || pa.Descripcion || '—',
-          raw: pa
-        }));
+        const parametros = this.extraerLista(res.parametros).map((pa: any) => {
+  const clave = pa.clave || pa.Clave;
+  const valor = pa.valor ?? pa.Valor;
+  const info = infoParametro(clave);
+
+  return {
+    id: clave,
+    tipoKey: 'parametros' as TipoCatalogoApi,
+    tipoCatalogo: 'Parámetro',
+    nombre: `${info.grupo} · ${info.etiqueta}: ${this.formatearValorParametro(valor, info)}`,
+    descripcion: info.ayuda || pa.descripcion || pa.Descripcion || '—',
+    raw: pa
+  };
+});
 
         this.catalogos = [
           ...deptos,
@@ -540,6 +552,12 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
       error: (err) => console.error('Error al cargar catálogos:', err)
     });
   }
+
+  private formatearValorParametro(valor: any, info: ParametroInfo): string {
+  const opcion = info.opciones?.find(o => o.valor === Number(valor));
+  if (opcion) return opcion.texto;
+  return info.unidad ? `${valor} ${info.unidad}` : String(valor);
+}
 
   guardarUsuario(): void {
     const passwordControl = this.usuarioForm.get('password');

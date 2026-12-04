@@ -163,21 +163,53 @@
               </tr>
             </thead>
             <tbody>
-              @for (b of detalleSeleccionado.boletas; track b.id) {
-                <tr>
-                  <td>{{ b.nombreEmpleado }} ({{ b.identificacion }})</td>
-                  <td>{{ b.departamento }}</td>
-                  <td>{{ b.diasLaborados }}</td>
-                  <td>{{ b.horasExtra }}</td>
-                  <td>{{ b.totalIngresos | number:'1.2-2' }}</td>
-                  <td>{{ b.totalDeducciones | number:'1.2-2' }}</td>
-                  <td><strong>{{ b.salarioNeto | number:'1.2-2' }}</strong></td>
-                </tr>
-              }
-            </tbody>
-          </table>
+             @for (b of detalleSeleccionado.boletas; track b.id) {
+  <tr (click)="toggleBoleta(b.id)" style="cursor: pointer">
+    <td>{{ b.nombreEmpleado }} ({{ b.identificacion }})</td>
+    <td>{{ b.departamento }}</td>
+    <td>{{ b.diasLaborados }}</td>
+    <td>{{ b.horasExtra }}</td>
+    <td>{{ b.totalIngresos | number:'1.2-2' }}</td>
+    <td>{{ b.totalDeducciones | number:'1.2-2' }}</td>
+    <td><strong>{{ b.salarioNeto | number:'1.2-2' }}</strong></td>
+  </tr>
+
+  @if (boletaAbierta === b.id) {
+    <tr>
+      <td colspan="7">
+        <div class="row">
+          <div class="col-md-4">
+            <strong>Ingresos</strong>
+            <div>Salario base: {{ b.salarioBase | number:'1.2-2' }}</div>
+            <div>Salario ({{ b.diasLaborados }} días): {{ b.ingresoSalario | number:'1.2-2' }}</div>
+            <div>Vacaciones ({{ b.diasVacaciones }} días): {{ b.ingresoVacaciones | number:'1.2-2' }}</div>
+            <div>Horas extra ({{ b.horasExtra }} h): {{ b.ingresoHorasExtra | number:'1.2-2' }}</div>
+          </div>
+
+          <div class="col-md-5">
+            <strong>Deducciones</strong>
+            <div>Ausencias injustificadas ({{ b.ausenciasInjustificadas }}): {{ b.deduccionAusencias | number:'1.2-2' }}</div>
+            <div>Permisos: {{ b.deduccionPermisos | number:'1.2-2' }}</div>
+            @for (c of b.cargasSociales; track c.nombre) {
+              <div>{{ c.nombre }} ({{ c.porcentaje }}%): {{ c.monto | number:'1.2-2' }}</div>
+            }
+            <div>Impuesto de renta: {{ b.impuestoRenta | number:'1.2-2' }}</div>
+          </div>
+
+          <div class="col-md-3">
+            <div>{{ b.puesto }}</div>
+            <div>Ausencias justificadas: {{ b.ausenciasJustificadas }}</div>
+            <div><strong>Neto: {{ b.salarioNeto | number:'1.2-2' }}</strong></div>
+          </div>
+        </div>
+        </td>
+      </tr>
+    }
+  }
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
-    </div>
-  }
-</div>
+    }
+  </div>
