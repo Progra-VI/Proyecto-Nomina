@@ -175,6 +175,10 @@ var app = builder.Build();
 
 await AdminSeeder.Sembrar(app.Services, app.Configuration, app.Logger);
 
+var mongoDatabase = app.Services.GetRequiredService<IMongoDatabase>();
+
+await FeriadoSeeder.Sembrar(mongoDatabase, app.Logger);
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

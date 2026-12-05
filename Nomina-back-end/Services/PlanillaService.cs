@@ -2,6 +2,7 @@ using System.Globalization;
 using Nomina_back_end.DTOs;
 using Nomina_back_end.Entities;
 using Nomina_back_end.Repositories;
+using Nomina_back_end.Services;
 
 namespace Nomina_back_end.Services;
 
@@ -19,13 +20,13 @@ public class PlanillaService
     private readonly PermisoRepository _permisos;
     private readonly VacacionRepository _vacaciones;
     private readonly HoraExtraRepository _horasExtra;
-    private readonly FeriadoRepository _feriados;
+    private readonly FeriadoService _feriados;
     private readonly ParametroService _parametros;
 
     public PlanillaService(PlanillaRepository repo, BoletaRepository boletas, ConfiguracionLeyRepository ley,
         UsuarioRepository usuarios, DepartamentoRepository departamentos, AsistenciaRepository asistencias,
         PermisoRepository permisos, VacacionRepository vacaciones, HoraExtraRepository horasExtra,
-        FeriadoRepository feriados, ParametroService parametros)
+        FeriadoService feriados, ParametroService parametros)
     {
         _repo = repo;
         _boletas = boletas;
@@ -123,7 +124,7 @@ public class PlanillaService
         var extras = (await _horasExtra.Buscar(ids, EstadosSolicitud.Aprobada, null, p.Desde, p.Hasta))
             .GroupBy(x => x.UsuarioId).ToDictionary(g => g.Key, g => g.ToList());
 
-        var feriados = (await _feriados.ObtenerPorAnio(p.Anio)).Select(f => f.Fecha).ToHashSet();
+        var feriados = (await _feriados.ObtenerCalendario(p.Anio)).Select(f => f.Fecha).ToHashSet();
         var departamentos = (await _departamentos.ObtenerTodos()).ToDictionary(d => d.Id!, d => d.Nombre);
 
         var ctx = new Contexto(diasMes.Value, periodos!.Value, ley, feriados, HoraCR.ALocal(DateTime.UtcNow).Date);
