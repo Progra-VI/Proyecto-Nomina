@@ -1,7 +1,9 @@
+
 <app-boton-dashboard></app-boton-dashboard>
 
 <div class="modulo-permisos">
 
+  <!-- CABECERA -->
   <div class="cabecera-superior">
     <div>
       <h2>Módulo de Permisos y Licencias</h2>
@@ -9,11 +11,13 @@
         Gestión de solicitudes con y sin goce de salario, validación de traslapes y rebajos automáticos.
       </p>
     </div>
+
     <button class="btn-nuevo" (click)="abrirNuevaSolicitud()">
       + Nueva Solicitud
     </button>
   </div>
 
+  <!-- MENSAJES -->
   @if (mensajeAlerta) {
     <div class="alerta-notif">{{ mensajeAlerta }}</div>
   }
@@ -22,6 +26,7 @@
     <div class="alerta-notif">{{ errorAlerta }}</div>
   }
 
+  <!-- FILTROS -->
   <div class="barra-filtros">
 
     <div class="campo-filtro">
@@ -57,18 +62,28 @@
 
     <div class="campo-filtro">
       <label>Desde</label>
-      <input type="date" [(ngModel)]="filtroDesde" (change)="cargarPermisos()" />
+      <input
+        type="date"
+        [(ngModel)]="filtroDesde"
+        (change)="cargarPermisos()"
+      />
     </div>
 
     <div class="campo-filtro">
       <label>Hasta</label>
-      <input type="date" [(ngModel)]="filtroHasta" (change)="cargarPermisos()" />
+      <input
+        type="date"
+        [(ngModel)]="filtroHasta"
+        (change)="cargarPermisos()"
+      />
     </div>
 
   </div>
 
+  <!-- TABLA DE SOLICITUDES -->
   <div class="tabla-contenedor">
     <table class="tabla-datos">
+
       <thead>
         <tr>
           <th>Colaborador</th>
@@ -85,26 +100,22 @@
       <tbody>
         @for (p of permisos; track p.id) {
           <tr>
+
+            <!-- COLABORADOR -->
             <td>
               <div class="colab-info">
-                @if (p.fotoUrl) {
-                  <img [src]="p.fotoUrl" class="avatar" alt="Foto del colaborador" />
-                } @else {
-                  <div class="avatar avatar-sin-foto">
-                    {{ p.nombreEmpleado.charAt(0) }}
-                  </div>
-                }
-
-                <div>
-                  <strong>{{ p.nombreEmpleado }}</strong>
-                </div>
+                <strong>{{ p.nombreEmpleado }}</strong>
               </div>
             </td>
 
+            <!-- TIPO -->
             <td>
-              <span class="badge badge-tipo">{{ p.tipoPermiso }}</span>
+              <span class="badge badge-tipo">
+                {{ p.tipoPermiso }}
+              </span>
             </td>
 
+            <!-- FECHAS -->
             <td>
               <div class="fechas-info">
                 <span>{{ p.fechaInicio }} al {{ p.fechaFin }}</span>
@@ -112,65 +123,106 @@
               </div>
             </td>
 
+            <!-- MOTIVO -->
             <td>{{ p.motivo }}</td>
+
+            <!-- CONDICIÓN SALARIAL -->
             <td>
               @if (!p.goceSalarialDefinido) {
-              <span class="badge badge-pendiente">
-                Pendiente de clasificación
-              </span>
+                <span class="badge badge-pendiente">
+                  Pendiente de clasificación
+                </span>
               } @else if (p.conGoce) {
-              <span class="badge badge-con-goce">Con Goce</span>
+                <span class="badge badge-con-goce">
+                  Con Goce
+                </span>
               } @else {
-              <span class="badge badge-sin-goce">
-                Sin Goce (Rebajo Planilla)
-              </span>
+                <span class="badge badge-sin-goce">
+                  Sin Goce (Rebajo Planilla)
+                </span>
               }
             </td>
 
+            <!-- ESTADO -->
             <td>
-              <span class="badge" [ngClass]="{
-                'badge-pendiente': p.estado === 'Pendiente',
-                'badge-aprobado': p.estado === 'Aprobada',
-                'badge-rechazado': p.estado === 'Rechazada'
-              }">
+              <span
+                class="badge"
+                [ngClass]="{
+                  'badge-pendiente': p.estado === 'Pendiente',
+                  'badge-aprobado': p.estado === 'Aprobada',
+                  'badge-rechazado': p.estado === 'Rechazada'
+                }"
+              >
                 {{ p.estado }}
               </span>
             </td>
 
+            <!-- APROBADOR Y OBSERVACIÓN -->
             <td>
               @if (p.aprobadorNombre) {
                 <div class="aprobado-info">
                   <strong>{{ p.aprobadorNombre }}</strong>
+
                   @if (p.observacion) {
                     <small>{{ p.observacion }}</small>
                   }
                 </div>
               } @else {
-                <span class="texto-gris">Pendiente de revisión</span>
+                <span class="texto-gris">
+                  Pendiente de revisión
+                </span>
               }
             </td>
 
+            <!-- ACCIONES -->
             <td>
-              @if (esJefatura && p.estado === 'Pendiente') {
-              <button class="btn-revisar" (click)="abrirRevision(p)">
-                Revisar
-              </button>
+
+              @if (p.estado === 'Pendiente' && esPropia(p)) {
+                <span
+                  class="texto-gris"
+                  title="No podés resolver tu propia solicitud"
+                >
+                  Tu solicitud
+                </span>
               }
+
+              @else if (esJefatura && p.estado === 'Pendiente') {
+                <button
+                  class="btn-revisar"
+                  (click)="abrirRevision(p)"
+                >
+                  Revisar
+                </button>
+              }
+
               @else if (esRRHH && p.estado === 'Aprobada' && !p.goceSalarialDefinido) {
-              <div class="acciones-clasificacion">
-                <button class="btn-aprobar" (click)="clasificarPermiso(p.id, true)">
-                  Con goce
-                </button>
-            
-                <button class="btn-rechazar" (click)="clasificarPermiso(p.id, false)">
-                  Sin goce
-                </button>
-              </div>
+                <div class="acciones-clasificacion">
+
+                  <button
+                    class="btn-aprobar"
+                    (click)="clasificarPermiso(p.id, true)"
+                  >
+                    Con goce
+                  </button>
+
+                  <button
+                    class="btn-rechazar"
+                    (click)="clasificarPermiso(p.id, false)"
+                  >
+                    Sin goce
+                  </button>
+
+                </div>
               }
+
               @else if (esRRHH && p.estado === 'Aprobada' && p.goceSalarialDefinido) {
-              <span class="texto-gris">Clasificado</span>
+                <span class="texto-gris">
+                  Clasificado
+                </span>
               }
+
             </td>
+
           </tr>
         } @empty {
           <tr>
@@ -180,71 +232,97 @@
           </tr>
         }
       </tbody>
+
     </table>
   </div>
 
+  <!-- MODAL: NUEVA SOLICITUD -->
   @if (mostrarModalNueva) {
     <div class="modal-fondo">
       <div class="modal-caja">
+
         <h3>Solicitar Nuevo Permiso</h3>
+
         <p class="modal-sub">
           Complete los detalles de su ausencia justificada.
         </p>
+
+        <!-- HORARIO DEL EMPLEADO -->
         @if (cargandoHorario) {
-        <p>Cargando tu horario laboral...</p>
+          <p>Cargando tu horario laboral...</p>
         } @else if (horarioEmpleado) {
-        <div class="horario-empleado">
-          <strong>Tu horario laboral:</strong>
-          <p>
-            {{ horarioEmpleado.horaEntrada }} -
-            {{ horarioEmpleado.horaSalida }}
-          </p>
-          <small>
-            Días laborales:
-            {{ obtenerNombresDias(horarioEmpleado.diasLaborales) }}
-          </small>
-        </div>
+          <div class="horario-empleado">
+            <strong>Tu horario laboral:</strong>
+
+            <p>
+              {{ horarioEmpleado.horaEntrada }} -
+              {{ horarioEmpleado.horaSalida }}
+            </p>
+
+            <small>
+              Días laborales:
+              {{ obtenerNombresDias(horarioEmpleado.diasLaborales) }}
+            </small>
+          </div>
         } @else {
-        <p>No se pudo cargar tu horario laboral.</p>
+          <p>No se pudo cargar tu horario laboral.</p>
         }
 
+        <!-- TIPO DE PERMISO -->
         <div class="campo-modal">
           <label>Tipo de permiso</label>
+
           <select [(ngModel)]="nuevoTipoPermisoId">
             <option value="">Seleccione un tipo</option>
+
             @for (tipo of tiposPermiso; track tipo.id) {
-              <option [value]="tipo.id">{{ tipo.nombre }}</option>
+              <option [value]="tipo.id">
+                {{ tipo.nombre }}
+              </option>
             }
           </select>
         </div>
 
+        <!-- FECHAS -->
         <div class="modal-grid">
+
           <div class="campo-modal">
             <label>Fecha inicio</label>
-            <input type="date" [(ngModel)]="nuevaFechaInicio" />
+            <input
+              type="date"
+              [(ngModel)]="nuevaFechaInicio"
+            />
           </div>
 
           <div class="campo-modal">
             <label>Fecha fin</label>
-            <input type="date" [(ngModel)]="nuevaFechaFin" />
+            <input
+              type="date"
+              [(ngModel)]="nuevaFechaFin"
+            />
           </div>
+
         </div>
 
+        <!-- HORARIOS -->
         <div class="modal-grid">
+
           <div class="campo-modal">
             <label>Hora inicio</label>
-            <input type="time" [(ngModel)]="nuevaHoraInicio" />
+            <app-selector-hora [(valor)]="nuevaHoraInicio" />
           </div>
 
           <div class="campo-modal">
             <label>Hora fin</label>
-            <input type="time" [(ngModel)]="nuevaHoraFin" />
+            <app-selector-hora [(valor)]="nuevaHoraFin" />
           </div>
+
         </div>
 
-
+        <!-- MOTIVO -->
         <div class="campo-modal">
           <label>Motivo del permiso *</label>
+
           <textarea
             rows="3"
             [(ngModel)]="nuevoMotivo"
@@ -252,7 +330,9 @@
           ></textarea>
         </div>
 
+        <!-- BOTONES -->
         <div class="modal-botones">
+
           <button
             class="btn-cancelar"
             (click)="mostrarModalNueva = false"
@@ -267,14 +347,18 @@
           >
             Enviar Solicitud
           </button>
+
         </div>
+
       </div>
     </div>
   }
 
+  <!-- MODAL: REVISIÓN DE JEFATURA -->
   @if (permisoRevision) {
     <div class="modal-fondo">
       <div class="modal-caja">
+
         <h3>Revisión de Solicitud (Jefatura)</h3>
 
         <p class="modal-sub">
@@ -283,19 +367,27 @@
           · {{ permisoRevision.tipoPermiso }}
         </p>
 
+        <!-- DETALLE DE LA SOLICITUD -->
         <div class="detalle-revision">
-          <p><strong>Motivo:</strong> {{ permisoRevision.motivo }}</p>
+
+          <p>
+            <strong>Motivo:</strong>
+            {{ permisoRevision.motivo }}
+          </p>
 
           <p>
             <strong>Período:</strong>
-            {{ permisoRevision.fechaInicio }} al {{ permisoRevision.fechaFin }}
+            {{ permisoRevision.fechaInicio }} al
+            {{ permisoRevision.fechaFin }}
             ({{ permisoRevision.horaInicio }} - {{ permisoRevision.horaFin }})
           </p>
 
         </div>
 
+        <!-- OBSERVACIONES -->
         <div class="campo-modal">
           <label>Observaciones de la jefatura</label>
+
           <textarea
             rows="3"
             [(ngModel)]="obsJefatura"
@@ -303,15 +395,35 @@
           ></textarea>
         </div>
 
+        <!-- BOTONES -->
         <div class="modal-botones">
-          <button class="btn-rechazar" (click)="resolver(false)">
+
+          <button
+            class="btn-cancelar"
+            type="button"
+            (click)="cerrarRevision()"
+          >
+            Cancelar
+          </button>
+
+          <button
+            class="btn-rechazar"
+            [disabled]="resolviendo"
+            (click)="resolver(false)"
+          >
             Rechazar
           </button>
 
-          <button class="btn-aprobar" (click)="resolver(true)">
+          <button
+            class="btn-aprobar"
+            [disabled]="resolviendo"
+            (click)="resolver(true)"
+          >
             Aprobar Permiso
           </button>
+
         </div>
+
       </div>
     </div>
   }

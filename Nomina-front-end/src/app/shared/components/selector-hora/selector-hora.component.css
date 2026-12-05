@@ -1,0 +1,49 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.selector-hora {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.fila-hora {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fila-hora select {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.5rem;
+}
+
+.separador {
+  font-weight: 600;
+}
+
+.periodo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.periodo button {
+  padding: 0.35rem 0;
+  border: none;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.periodo button.activo {
+  background: #1f4e79;
+  color: #fff;
+}

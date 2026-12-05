@@ -1,5 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AsistenciaService, AsistenciaDto } from '../../core/services/asistencia.service';
 import { BotonDashboardComponent } from '../../shared/components/boton-dashboard/boton-dashboard.component';
@@ -55,6 +54,8 @@ private leerRol(): string {
   }
 }
 
+
+
 private fechaHoyLocal(): string {
   const d = new Date();
   const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -64,16 +65,26 @@ private fechaHoyLocal(): string {
 
 cargarMiEstadoHoy(): void {
   const hoy = this.fechaHoyLocal();
+
   this.asistenciaService.miHistorial(hoy, hoy).subscribe({
-    next: data => (this.miRegistroHoy = data[0] ?? null),
-    error: () => (this.miRegistroHoy = null)
+    next: data => {
+      this.miRegistroHoy = data[0] ?? null;
+      this.cdr.detectChanges();
+    },
+    error: () => {
+      this.miRegistroHoy = null;
+      this.cdr.detectChanges();
+    }
   });
 }
 
 
   private relojInterval?: ReturnType<typeof setInterval>;
 
-  constructor(private asistenciaService: AsistenciaService) {}
+  constructor(
+  private asistenciaService: AsistenciaService,
+  private cdr: ChangeDetectorRef
+) {}
 
   ngOnInit(): void {
     this.actualizarReloj();
@@ -97,15 +108,20 @@ cargarMiEstadoHoy(): void {
     this.horaActual = ahora.toTimeString().slice(0, 8);
   }
 
- cargarDatos(): void {
+cargarDatos(): void {
   const peticion = this.puedeVerTodos
     ? this.asistenciaService.listar(undefined, undefined, this.filtroFechaInicio, this.filtroFechaFin)
     : this.asistenciaService.miHistorial(this.filtroFechaInicio, this.filtroFechaFin);
 
   peticion.subscribe({
-    next: data => (this.registros = data),
-    
-    error: err => (this.mensajeAlerta = err.error?.mensaje ?? 'No se pudieron cargar los registros.')
+    next: data => {
+      this.registros = data;
+      this.cdr.detectChanges();
+    },
+    error: err => {
+      this.mensajeAlerta = err.error?.mensaje ?? 'No se pudieron cargar los registros.';
+      this.cdr.detectChanges();
+    }
   });
 }
 
