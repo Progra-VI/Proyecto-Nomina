@@ -1,3 +1,4 @@
+
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Nomina_back_end.Entities;
@@ -13,21 +14,28 @@ public class FeriadoRepository
         _col = db.GetCollection<Feriado>("feriados");
     }
 
-    public async Task<List<Feriado>> ObtenerPorAnio(int anio)
+    public async Task<List<Feriado>> ObtenerTodos()
     {
-        var fb = Builders<Feriado>.Filter;
-        var filtro = fb.Gte(f => f.Fecha, $"{anio}-01-01") & fb.Lte(f => f.Fecha, $"{anio}-12-31");
-        return await _col.Find(filtro).SortBy(f => f.Fecha).ToListAsync();
+        return await _col.Find(f => true)
+            .SortBy(f => f.Nombre)
+            .ToListAsync();
     }
 
     public async Task<Feriado?> ObtenerPorId(string id)
     {
-        if (!ObjectId.TryParse(id, out _)) return null;
-        return await _col.Find(f => f.Id == id).FirstOrDefaultAsync();
+        if (!ObjectId.TryParse(id, out _))
+            return null;
+
+        return await _col.Find(f => f.Id == id)
+            .FirstOrDefaultAsync();
     }
 
-    public async Task<Feriado?> ObtenerPorFecha(string fecha) =>
-        await _col.Find(f => f.Fecha == fecha).FirstOrDefaultAsync();
+    public async Task<Feriado?> ObtenerPorNombre(string nombre)
+    {
+        return await _col.Find(f =>
+            f.Nombre.ToLower() == nombre.ToLower())
+            .FirstOrDefaultAsync();
+    }
 
     public async Task Crear(Feriado feriado)
     {
@@ -35,12 +43,24 @@ public class FeriadoRepository
         await _col.InsertOneAsync(feriado);
     }
 
-    public async Task<bool> Actualizar(Feriado f)
+    public async Task<bool> Actualizar(Feriado feriado)
     {
         var update = Builders<Feriado>.Update
-            .Set(x => x.Fecha, f.Fecha)
-            .Set(x => x.Nombre, f.Nombre);
-        var r = await _col.UpdateOneAsync(x => x.Id == f.Id, update);
-        return r.MatchedCount > 0;
+            .Set(f => f.Nombre, feriado.Nombre)
+            .Set(f => f.Tipo, feriado.Tipo)
+            .Set(f => f.ReglaFecha, feriado.ReglaFecha)
+            .Set(f => f.Dia, feriado.Dia)
+            .Set(f => f.Mes, feriado.Mes)
+            .Set(f => f.FechaEspecifica, feriado.FechaEspecifica)
+            .Set(f => f.AnioVigencia, feriado.AnioVigencia)
+            .Set(f => f.PagoObligatorio, feriado.PagoObligatorio)
+            .Set(f => f.Activo, feriado.Activo);
+
+        var resultado = await _col.UpdateOneAsync(
+            f => f.Id == feriado.Id,
+            update
+        );
+
+        return resultado.MatchedCount > 0;
     }
 }

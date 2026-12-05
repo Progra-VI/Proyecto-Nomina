@@ -2,6 +2,7 @@ using System.Globalization;
 using Nomina_back_end.DTOs;
 using Nomina_back_end.Entities;
 using Nomina_back_end.Repositories;
+using Nomina_back_end.Services;
 
 namespace Nomina_back_end.Services;
 
@@ -14,13 +15,13 @@ public class HoraExtraService
     private readonly UsuarioRepository _usuarios;
     private readonly TipoHoraExtraRepository _tipos;
     private readonly AsistenciaRepository _asistencias;
-    private readonly FeriadoRepository _feriados;
+    private readonly FeriadoService _feriados;
     private readonly DepartamentoRepository _departamentos;
     private readonly ParametroService _parametros;
 
     public HoraExtraService(HoraExtraRepository repo, UsuarioRepository usuarios,
         TipoHoraExtraRepository tipos, AsistenciaRepository asistencias,
-        FeriadoRepository feriados, DepartamentoRepository departamentos, ParametroService parametros)
+        FeriadoService feriados, DepartamentoRepository departamentos, ParametroService parametros)
     {
         _repo = repo;
         _usuarios = usuarios;
@@ -280,9 +281,11 @@ public class HoraExtraService
         if (fin <= inicio)
             return (Resultado.Fallo("La hora de fin debe ser posterior a la de inicio (dentro del mismo día)."), null);
 
-        // Las horas extra no pueden coincidir con la jornada ordinaria
-        var fecha = DateTime.ParseExact(dto.Fecha, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var esFeriado = await _feriados.ObtenerPorFecha(dto.Fecha) != null;
+        var fecha = DateTime.ParseExact(dto.Fecha,"yyyy-MM-dd",CultureInfo.InvariantCulture);
+
+        var calendario = await _feriados.ObtenerCalendario(fecha.Year);
+
+        var esFeriado = calendario.Any(f => f.Fecha == dto.Fecha);
 
         if (!esFeriado && u.Horario.DiasLaborales.Contains(HoraCR.DiaSemana(fecha)))
         {
