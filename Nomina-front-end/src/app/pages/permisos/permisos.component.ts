@@ -10,11 +10,12 @@ import {
 } from '../../core/models/permiso.model';
 import { BotonDashboardComponent } from '../../shared/components/boton-dashboard/boton-dashboard.component';
 import { AuthService } from '../../core/services/auth.service';
+import { SelectorHoraComponent } from '../../shared/components/selector-hora/selector-hora.component';
 
 @Component({
   selector: 'app-permisos',
   standalone: true,
-  imports: [CommonModule, FormsModule, BotonDashboardComponent],
+  imports: [CommonModule, FormsModule, BotonDashboardComponent, SelectorHoraComponent],
   templateUrl: './permisos.component.html',
   styleUrl: './permisos.component.css'
 })
@@ -63,11 +64,14 @@ export class PermisosComponent implements OnInit {
 
   constructor(private permisoService: PermisoService,  private authService: AuthService, private cdr: ChangeDetectorRef) {}
 
-  ngOnInit(): void {
-    this.cargarTiposPermiso();
-    this.cargarPermisos();
-    this.cargarHorarioEmpleado();
-  }
+ usuarioActualId: string | null = null;
+
+ngOnInit(): void {
+  this.usuarioActualId = this.authService.obtenerUsuario()?.id ?? null;
+  this.cargarTiposPermiso();
+  this.cargarPermisos();
+  this.cargarHorarioEmpleado();
+}
 
   cargarTiposPermiso(): void {
     this.cargandoTipos = true;
@@ -86,13 +90,32 @@ export class PermisosComponent implements OnInit {
   }
 
   cargarPermisos(): void {
-    console.log('Ejecutando cargarPermisos()');
-    console.log('Filtros:', {
-      estado: this.filtroEstado,
-      tipo: this.filtroTipo,
-      desde: this.filtroDesde,
-      hasta: this.filtroHasta
+    this.errorAlerta = '';
+    this.mensajeAlerta = '';
+    this.permisoService.obtenerPermisos(
+      undefined,
+      this.filtroEstado === 'Todos' ? undefined : this.filtroEstado,
+      this.filtroTipo === 'Todos' ? undefined : this.filtroTipo,
+      this.filtroDesde || undefined,
+      this.filtroHasta || undefined
+    ).subscribe({
+      next: (data) => {
+        console.log('Respuesta recibida:', data);
+        console.log('Cantidad recibida:', data.length);
+
+        this.permisos = data;
+        this.cdr.detectChanges();
+
+        console.log('Permisos asignados:', this.permisos.length);
+      },
+      error: (error) => {
+        console.error('Error al cargar permisos:', error);
+        this.errorAlerta = 'No se pudieron cargar las solicitudes.';
+        this.cdr.detectChanges();
+      }
     });
+  ;
+    
   const estado = this.filtroEstado === 'Todos'
     ? undefined
     : this.filtroEstado;
@@ -120,6 +143,7 @@ export class PermisosComponent implements OnInit {
   });
   }
 
+  
   cargarHorarioEmpleado(): void {
   this.cargandoHorario = true;
 
@@ -127,6 +151,8 @@ export class PermisosComponent implements OnInit {
     next: (usuario) => {
       this.horarioEmpleado = usuario.horario;
       this.rolUsuario = usuario.rol;
+      this.cdr.detectChanges();
+      this.usuarioActualId = usuario.id;
       this.cargandoHorario = false;
     },
     error: (error) => {
@@ -192,6 +218,15 @@ export class PermisosComponent implements OnInit {
   guardarSolicitud(): void {
     this.errorAlerta = '';
 
+
+    const inicio = new Date(`${this.nuevaFechaInicio}T${this.nuevaHoraInicio}`);
+const fin = new Date(`${this.nuevaFechaFin}T${this.nuevaHoraFin}`);
+
+if (fin <= inicio) {
+  this.errorAlerta = 'La fecha y hora de fin deben ser posteriores a las de inicio.';
+  return;
+}
+
     if (
       !this.nuevoTipoPermisoId ||
       !this.nuevaFechaInicio ||
@@ -229,48 +264,49 @@ export class PermisosComponent implements OnInit {
     });
   }
 
-  abrirRevision(permiso: PermisoSolicitud): void {
-    this.permisoRevision = permiso;
-    this.obsJefatura = '';
-    this.errorAlerta = '';
+
+ resolviendo = false;
+
+resolver(aprobado: boolean): void {
+  if (!this.permisoRevision || this.resolviendo) return;
+
+  const observacion = this.obsJefatura.trim();
+
+  if (!aprobado && !observacion) {
+    this.errorAlerta = 'Debes indicar una observación para rechazar.';
+    return;
   }
 
-  resolver(aprobado: boolean): void {
-    if (!this.permisoRevision) return;
+  const id = this.permisoRevision.id;
+  this.resolviendo = true;
+  this.errorAlerta = '';
+  this.mensajeAlerta = '';
 
-    if (!aprobado && !this.obsJefatura.trim()) {
-      this.errorAlerta = 'Debes indicar una observación para rechazar.';
-      return;
+  const peticion = aprobado
+    ? this.permisoService.aprobarSolicitud(id, observacion ? { observacion } : undefined)
+    : this.permisoService.rechazarSolicitud(id, { observacion });
+
+  peticion.subscribe({
+    next: () => {
+      this.mensajeAlerta = aprobado
+        ? 'Solicitud aprobada exitosamente.'
+        : 'Solicitud rechazada exitosamente.';
+      this.permisoRevision = null;
+      this.obsJefatura = '';
+      this.resolviendo = false;
+      this.cargarPermisos();
+    },
+    error: (error) => {
+      console.error('Error al resolver permiso:', error);
+      this.errorAlerta =
+        error.error?.mensaje ||
+        error.error?.message ||
+        'No se pudo resolver la solicitud.';
+      this.resolviendo = false;
+      this.cdr.detectChanges();
     }
-
-    const id = this.permisoRevision.id;
-    const resolucion = {
-      observacion: this.obsJefatura.trim()
-    };
-
-    const peticion = aprobado
-      ? this.permisoService.aprobarSolicitud(id, resolucion)
-      : this.permisoService.rechazarSolicitud(id, resolucion);
-
-    peticion.subscribe({
-      next: () => {
-        this.mensajeAlerta = aprobado
-          ? 'Solicitud aprobada exitosamente.'
-          : 'Solicitud rechazada exitosamente.';
-
-        this.permisoRevision = null;
-        this.obsJefatura = '';
-        this.cargarPermisos();
-      },
-      error: (error) => {
-        console.error('Error al resolver permiso:', error);
-        this.errorAlerta =
-          error.error?.mensaje ||
-          error.error?.message ||
-          'No se pudo resolver la solicitud.';
-      }
-    });
-  }
+  });
+}
 
   private obtenerFechaLocal(): string {
     const fecha = new Date();
@@ -280,4 +316,25 @@ export class PermisosComponent implements OnInit {
 
     return `${anio}-${mes}-${dia}`;
   }
+  
+esPropia(p: PermisoSolicitud): boolean {
+  return !!this.usuarioActualId &&
+    p.usuarioId.toLowerCase() === this.usuarioActualId.toLowerCase();
+}
+
+  abrirRevision(permiso: PermisoSolicitud): void {
+  if (this.esPropia(permiso)) {
+    this.errorAlerta = 'No podés resolver tu propia solicitud.';
+    return;
+  }
+  this.permisoRevision = permiso;
+  this.obsJefatura = '';
+  this.errorAlerta = '';
+}
+
+cerrarRevision(): void {
+  this.permisoRevision = null;
+  this.obsJefatura = '';
+  this.errorAlerta = '';
+}
 }
