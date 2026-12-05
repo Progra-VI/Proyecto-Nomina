@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';import { CommonModule } from '@angular/common';
+import { Component, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AsistenciaService, AsistenciaDto } from '../../core/services/asistencia.service';
 import { BotonDashboardComponent } from '../../shared/components/boton-dashboard/boton-dashboard.component';
