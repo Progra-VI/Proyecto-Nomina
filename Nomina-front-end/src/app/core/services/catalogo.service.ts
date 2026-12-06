@@ -30,15 +30,14 @@ export class CatalogoService {
     return this.http.put<any>(`${this.baseUrl}/configuracion-ley`, dto);
   }
 
-  obtenerPorTipo(tipo: TipoCatalogoApi, anio?: number): Observable<any> {
-    if (tipo === 'feriados') {
-      let params = new HttpParams();
-      if (anio) {
-        params = params.set('anio', anio.toString());
-      }
-      return this.http.get<any>(`${this.baseUrl}/feriados`, { params });
-    }
-    return this.http.get<any>(`${this.baseUrl}/${tipo}`);
+  obtenerPorTipo(tipo: TipoCatalogoApi): Observable<any> {
+  return this.http.get<any>(`${this.baseUrl}/${tipo}`);
+  }
+
+  obtenerCalendarioFeriados(anio: number): Observable<any> {
+  return this.http.get<any>(
+    `${this.baseUrl}/feriados/calendario/${anio}`
+   );
   }
 
   obtenerTodosLosCatalogos(anio?: number): Observable<{
@@ -51,7 +50,7 @@ export class CatalogoService {
   }> {
     return forkJoin({
       departamentos: this.obtenerPorTipo('departamentos'),
-      feriados: this.obtenerPorTipo('feriados', anio),
+      feriados: this.obtenerPorTipo('feriados'),
       motivosLiquidacion: this.obtenerPorTipo('motivos-liquidacion'),
       tiposHoraExtra: this.obtenerPorTipo('tipos-hora-extra'),
       tiposPermiso: this.obtenerPorTipo('tipos-permiso'),
