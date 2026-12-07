@@ -2,6 +2,7 @@ using System.Globalization;
 using Nomina_back_end.DTOs;
 using Nomina_back_end.Entities;
 using Nomina_back_end.Repositories;
+using Nomina_back_end.Services;
 
 
 namespace Nomina_back_end.Services;
@@ -14,12 +15,12 @@ public class VacacionService
     private readonly VacacionRepository _repo;
     private readonly UsuarioRepository _usuarios;
     private readonly PermisoRepository _permisos;
-    private readonly FeriadoRepository _feriados;
+    private readonly FeriadoService _feriados;
     private readonly ParametroService _parametros;
     private readonly DepartamentoRepository _departamentos;
 
     public VacacionService(VacacionRepository repo, UsuarioRepository usuarios,
-        PermisoRepository permisos, FeriadoRepository feriados, ParametroService parametros,DepartamentoRepository departamentos)
+        PermisoRepository permisos, FeriadoService feriados, ParametroService parametros,DepartamentoRepository departamentos)
     {
         _repo = repo;
         _usuarios = usuarios;
@@ -391,7 +392,7 @@ public class VacacionService
 
         var feriados = new HashSet<string>();
         for (var anio = ini.Year; anio <= fin.Year; anio++)
-            foreach (var f in await _feriados.ObtenerPorAnio(anio))
+            foreach (var f in await _feriados.ObtenerCalendario(anio))
                 feriados.Add(f.Fecha);
 
         var dias = 0;

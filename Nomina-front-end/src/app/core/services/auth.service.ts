@@ -46,4 +46,5 @@ export class AuthService {
   obtenerToken(): string | null {
     return localStorage.getItem('token');
   }
+  
 }

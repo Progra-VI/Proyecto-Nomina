@@ -1,9 +1,7 @@
-
 export interface PermisoSolicitud {
   id: string;
   usuarioId: string;
   nombreEmpleado: string;
-  fotoUrl: string | null;
   tipoPermisoId: string;
   tipoPermiso: string;
   fechaInicio: string;
@@ -11,7 +9,7 @@ export interface PermisoSolicitud {
   fechaFin: string;
   horaFin: string;
   motivo: string;
-  conGoce: boolean;
+  conGoce: boolean | null;
   goceSalarialDefinido: boolean;
   responsableGoceSalarialId: string | null;
   fechaDefinicionGoce: string | null;
@@ -21,7 +19,6 @@ export interface PermisoSolicitud {
   observacion: string | null;
   fechaResolucion: string | null;
 }
-
 export interface PermisoGuardar {
   tipoPermisoId: string;
   fechaInicio: string;
@@ -38,5 +35,9 @@ export interface TipoPermiso {
 }
 
 export interface ResolverPermiso {
-  observacion?: string;
+  observacion?: string;      // opcional al aprobar
+}
+
+export interface RechazarPermiso {
+  observacion: string;       // obligatoria al rechazar
 }

@@ -14,7 +14,8 @@ import {
 })
 export class PermisoService {
 
-  private apiUrl = 'https://localhost:7296/api/Permisos';
+  private baseUrl = 'https://localhost:7296/api';
+private apiUrl = `${this.baseUrl}/Permisos`;
 
   constructor(private http: HttpClient) {}
 
@@ -46,11 +47,9 @@ export class PermisoService {
     );
   }
 
-  obtenerTiposPermiso(): Observable<TipoPermiso[]> {
-    return this.http.get<TipoPermiso[]>(
-      'https://localhost:7296/api/tipos-permiso'
-    );
-  }
+obtenerTiposPermiso(): Observable<TipoPermiso[]> {
+  return this.http.get<TipoPermiso[]>(`${this.baseUrl}/tipos-permiso`);
+}
 
   clasificarGoce(id: string, conGoce: boolean): Observable<any> {
   return this.http.patch(

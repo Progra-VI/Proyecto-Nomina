@@ -5,7 +5,7 @@ import { UsuarioService } from '../../core/services/usuario.service';
 import { UsuarioRespuesta } from '../../core/models/usuario.model';
 import { CatalogoService, TipoCatalogoApi } from '../../core/services/catalogo.service';
 import { BotonDashboardComponent } from '../../shared/components/boton-dashboard/boton-dashboard.component';
-
+import { infoParametro, ParametroInfo, PARAMETROS_INFO } from '../../core/models/parametros-info';
 @Component({
   selector: 'app-gestion-general',
   standalone: true,
@@ -94,6 +94,18 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
       tipoCatalogo: ['departamentos', Validators.required],
       nombre: ['', Validators.required],
       descripcion: [''],
+
+      // Feriados
+      tipo: ['Oficial'],
+      reglaFecha: ['Fija'],
+      dia: [null],
+      mes: [null],
+      fechaEspecifica: [''],
+      anioVigencia: [null],
+      pagoObligatorio: [false],
+      activo: [true],
+
+      // Otros catálogos
       fecha: [''],
       recargo: [1.5],
       pagaPreaviso: [false],
@@ -333,6 +345,18 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
         tipoCatalogo: this.catalogoActivo,
         nombre: '',
         descripcion: '',
+
+        // Feriados
+        tipo: 'Oficial',
+        reglaFecha: 'Fija',
+        dia: null,
+        mes: null,
+        fechaEspecifica: '',
+        anioVigencia: null,
+        pagoObligatorio: false,
+        activo: true,
+
+        // Otros catálogos
         fecha: '',
         recargo: 1.5,
         pagaPreaviso: false,
@@ -343,12 +367,30 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
     }
   }
 
- editarCatalogo(cat: any): void {
-  this.editandoCatalogoId = cat.id ?? null;
-  this.editandoTipoKey = cat.tipoKey ?? null;
-  this.catalogoActivo = cat.tipoKey;
+  cambiarTipoFeriado(): void {
+    const tipo = this.catalogoForm.get('tipo')?.value;
 
-  const raw = cat.raw || {};
+    if (tipo === 'Oficial') {
+      this.catalogoForm.patchValue({
+        reglaFecha: 'Fija',
+        fechaEspecifica: '',
+        anioVigencia: null
+      });
+    } else if (tipo === 'Extraordinario') {
+      this.catalogoForm.patchValue({
+        reglaFecha: 'Especifica',
+        dia: null,
+        mes: null
+      });
+    }
+  }
+
+  editarCatalogo(cat: any): void {
+    this.editandoCatalogoId = cat.id ?? null;
+    this.editandoTipoKey = cat.tipoKey ?? null;
+    this.catalogoActivo = cat.tipoKey;
+
+    const raw = cat.raw || {};
 
     this.catalogoForm.patchValue({
       tipoCatalogo: cat.tipoKey || 'departamentos',
@@ -357,7 +399,18 @@ tiposCatalogoFiltro: { key: TipoCatalogoApi; label: string }[] = [
         raw.descripcion ??
         raw.Descripcion ??
         (cat.descripcion && cat.descripcion !== '—' ? cat.descripcion : ''),
-      fecha: raw.fecha ?? raw.Fecha ?? '',
+
+      // Feriados
+      tipo: raw.tipo ?? raw.Tipo ?? 'Oficial',
+      reglaFecha: raw.reglaFecha ?? raw.ReglaFecha ?? 'Fija',
+      dia: raw.dia ?? raw.Dia ?? null,
+      mes: raw.mes ?? raw.Mes ?? null,
+      fechaEspecifica: raw.fechaEspecifica ?? raw.FechaEspecifica ?? '',
+      anioVigencia: raw.anioVigencia ?? raw.AnioVigencia ?? null,
+      pagoObligatorio: Boolean(raw.pagoObligatorio ?? raw.PagoObligatorio),
+      activo: raw.activo ?? raw.Activo ?? true,
+
+      // Otros catálogos
       recargo: raw.recargo ?? raw.Recargo ?? 1.5,
       pagaPreaviso: Boolean(raw.pagaPreaviso ?? raw.PagaPreaviso),
       pagaCesantia: Boolean(raw.pagaCesantia ?? raw.PagaCesantia),
@@ -463,6 +516,12 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
   return this.jefaturas;
 }
 
+get infoParametroActual(): ParametroInfo | null {
+  if (this.catalogoForm.get('tipoCatalogo')?.value !== 'parametros') return null;
+  const clave = String(this.catalogoForm.get('clave')?.value ?? '').trim().toLowerCase();
+  return PARAMETROS_INFO[clave] ?? null;
+}
+
   cargarCatalogos(): void {
     this.catalogoService.obtenerTodosLosCatalogos().subscribe({
       next: (res) => {
@@ -481,21 +540,51 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
           descripcion
         }));
 
-        const feriados = this.extraerLista(res.feriados).map((f: any) => ({
-          id: f.id || f.Id,
-          tipoKey: 'feriados' as TipoCatalogoApi,
-          tipoCatalogo: 'Feriado',
-          nombre: f.nombre || f.Nombre,
-          descripcion: `Fecha: ${f.fecha || f.Fecha}`,
-          raw: f
-        }));
+        const feriados = this.extraerLista(res.feriados).map((f: any) => {
+          const regla = f.reglaFecha || f.ReglaFecha;
+          const dia = f.dia ?? f.Dia;
+          const mes = f.mes ?? f.Mes;
+          const fechaEspecifica = f.fechaEspecifica || f.FechaEspecifica;
+          const anioVigencia = f.anioVigencia ?? f.AnioVigencia;
+          const pagoObligatorio = f.pagoObligatorio ?? f.PagoObligatorio;
+          const activo = f.activo ?? f.Activo;
+
+          let fechaTexto = '';
+
+          if (regla === 'Fija') {
+            const meses = [
+              'enero', 'febrero', 'marzo', 'abril',
+              'mayo', 'junio', 'julio', 'agosto',
+              'septiembre', 'octubre', 'noviembre', 'diciembre'
+            ];
+
+            fechaTexto = `${dia} de ${meses[mes - 1]}`;
+          } else if (regla === 'JuevesSanto') {
+            fechaTexto = 'Jueves Santo (fecha móvil)';
+          } else if (regla === 'ViernesSanto') {
+            fechaTexto = 'Viernes Santo (fecha móvil)';
+          } else if (regla === 'Especifica') {
+            fechaTexto = `${fechaEspecifica} (${anioVigencia})`;
+          }
+
+          return {
+            id: f.id || f.Id,
+            tipoKey: 'feriados' as TipoCatalogoApi,
+            tipoCatalogo: 'Feriado',
+            nombre: f.nombre || f.Nombre,
+            fecha: fechaTexto,
+            pagoObligatorio: pagoObligatorio,
+            raw: f
+          };
+        });
 
         const motivos = this.extraerLista(res.motivosLiquidacion).map((m: any) => ({
           id: m.id || m.Id,
           tipoKey: 'motivos-liquidacion' as TipoCatalogoApi,
           tipoCatalogo: 'Motivo de liquidación',
           nombre: m.nombre || m.Nombre,
-          descripcion: `${m.descripcion || m.Descripcion || 'Sin descripción'} | Preaviso: ${(m.pagaPreaviso ?? m.PagaPreaviso) ? 'Sí' : 'No'}, Cesantía: ${(m.pagaCesantia ?? m.PagaCesantia) ? 'Sí' : 'No'}`,
+          pagaPreaviso: Boolean(m.pagaPreaviso ?? m.PagaPreaviso),
+          pagaCesantia: Boolean(m.pagaCesantia ?? m.PagaCesantia),
           raw: m
         }));
 
@@ -517,14 +606,20 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
           raw: p
         }));
 
-        const parametros = this.extraerLista(res.parametros).map((pa: any) => ({
-          id: pa.clave || pa.Clave,
-          tipoKey: 'parametros' as TipoCatalogoApi,
-          tipoCatalogo: 'Parámetro',
-          nombre: `${pa.clave || pa.Clave} (${pa.valor ?? pa.Valor})`,
-          descripcion: pa.descripcion || pa.Descripcion || '—',
-          raw: pa
-        }));
+        const parametros = this.extraerLista(res.parametros).map((pa: any) => {
+          const clave = pa.clave || pa.Clave;
+          const valor = pa.valor ?? pa.Valor;
+          const info = infoParametro(clave);
+
+          return {
+            id: clave,
+            tipoKey: 'parametros' as TipoCatalogoApi,
+            tipoCatalogo: 'Parámetro',
+            nombre: `${info.grupo} · ${info.etiqueta}: ${this.formatearValorParametro(valor, info)}`,
+            descripcion: info.ayuda || pa.descripcion || pa.Descripcion || '—',
+            raw: pa
+          };
+        });
 
         this.catalogos = [
           ...deptos,
@@ -540,6 +635,12 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
       error: (err) => console.error('Error al cargar catálogos:', err)
     });
   }
+
+  private formatearValorParametro(valor: any, info: ParametroInfo): string {
+  const opcion = info.opciones?.find(o => o.valor === Number(valor));
+  if (opcion) return opcion.texto;
+  return info.unidad ? `${valor} ${info.unidad}` : String(valor);
+}
 
   guardarUsuario(): void {
     const passwordControl = this.usuarioForm.get('password');
@@ -706,16 +807,54 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
 
     let payload: any;
     switch (tipo) {
-      case 'feriados':
-        if (!formVal.fecha || !formVal.nombre?.trim()) {
-          alert('La fecha y el nombre son obligatorios para feriados.');
+      case 'feriados': {
+        if (!formVal.nombre?.trim()) {
+          alert('El nombre del feriado es obligatorio.');
           return;
         }
+
+        const esEspecifica = formVal.reglaFecha === 'Especifica';
+        const esFija = formVal.reglaFecha === 'Fija';
+
+        if (esFija && (!formVal.dia || !formVal.mes)) {
+          alert('Debes indicar el día y el mes del feriado.');
+          return;
+        }
+
+        if (esEspecifica && (!formVal.fechaEspecifica || !formVal.anioVigencia)) {
+          alert('Los feriados extraordinarios requieren fecha y año.');
+          return;
+        }
+
+        if (
+          formVal.tipo === 'Extraordinario' &&
+          !esEspecifica
+        ) {
+          alert('Los feriados extraordinarios deben tener una fecha específica.');
+          return;
+        }
+
+        if (
+          formVal.tipo === 'Oficial' &&
+          esEspecifica
+        ) {
+          alert('Los feriados oficiales deben utilizar una regla recurrente.');
+          return;
+        }
+
         payload = {
-          fecha: formVal.fecha,
-          nombre: formVal.nombre.trim()
+          nombre: formVal.nombre.trim(),
+          tipo: formVal.tipo,
+          reglaFecha: formVal.reglaFecha,
+          dia: esFija ? Number(formVal.dia) : null,
+          mes: esFija ? Number(formVal.mes) : null,
+          fechaEspecifica: esEspecifica ? formVal.fechaEspecifica : null,
+          anioVigencia: esEspecifica ? Number(formVal.anioVigencia) : null,
+          pagoObligatorio: Boolean(formVal.pagoObligatorio),
+          activo: Boolean(formVal.activo)
         };
         break;
+      }
 
       case 'motivos-liquidacion':
         if (!formVal.nombre?.trim()) {
@@ -758,15 +897,15 @@ get jefaturasFiltradas(): UsuarioRespuesta[] {
 
     const peticion = this.editandoCatalogoId
       ? this.catalogoService.actualizar(
-          tipo as
-            | 'departamentos'
-            | 'feriados'
-            | 'motivos-liquidacion'
-            | 'tipos-hora-extra'
-            | 'tipos-permiso',
-          this.editandoCatalogoId,
-          payload
-        )
+        tipo as
+        | 'departamentos'
+        | 'feriados'
+        | 'motivos-liquidacion'
+        | 'tipos-hora-extra'
+        | 'tipos-permiso',
+        this.editandoCatalogoId,
+        payload
+      )
       : this.catalogoService.crear(tipo, payload);
 
     peticion.subscribe({

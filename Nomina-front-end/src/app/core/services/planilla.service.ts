@@ -8,10 +8,12 @@ import {
   ReportePlanillaDto
 } from '../models/planilla.model';
 
+import { environment } from '../../../environments/environment';
+
 @Injectable({ providedIn: 'root' })
 export class PlanillaService {
   private http = inject(HttpClient);
-  private baseUrl = 'https://localhost:7296/api/planillas';
+private baseUrl = `${environment.apiUrl}/api/planillas`;
 
   listar(anio?: number): Observable<PlanillaRespuestaDto[]> {
     let params = new HttpParams();

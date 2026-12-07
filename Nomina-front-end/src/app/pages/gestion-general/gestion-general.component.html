@@ -86,9 +86,9 @@
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h3>Gestión de Catálogos</h3>
 
-    <button class="btn btn-primary btn-sm" (click)="abrirModal()">
-      + Nuevo Catálogo
-    </button>
+    <button class="btn btn-primary btn-sm" *ngIf="catalogoActivo !== 'configuracion-ley'" (click)="abrirModal()">
+  + Nuevo Catálogo
+</button>
   </div>
 
   
@@ -117,29 +117,67 @@
           <tr>
             <th>Tipo</th>
             <th>Nombre</th>
-            <th>Descripción</th>
+        
+            <ng-container *ngIf="catalogoActivo === 'feriados'; else encabezadoNoFeriado">
+              <th>Fecha</th>
+              <th>Pago obligatorio</th>
+            </ng-container>
+        
+            <ng-template #encabezadoNoFeriado>
+              <ng-container *ngIf="catalogoActivo === 'motivos-liquidacion'; else encabezadoNormal">
+                <th>Paga preaviso</th>
+                <th>Paga cesantía</th>
+              </ng-container>
+            </ng-template>
+        
+            <ng-template #encabezadoNormal>
+              <th>Descripción</th>
+            </ng-template>
+        
             <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
-          <tr
-            *ngFor="let cat of catalogos.filter(item => item.tipoKey === catalogoActivo)"
-            >
+          <tr *ngFor="let cat of catalogos.filter(item => item.tipoKey === catalogoActivo)">
             <td>{{ cat.tipoCatalogo }}</td>
             <td>{{ cat.nombre }}</td>
-            <td>{{ cat.descripcion }}</td>
+        
+            <!-- Feriados -->
+            <ng-container *ngIf="catalogoActivo === 'feriados'; else filaNoFeriado">
+              <td>{{ cat.fecha }}</td>
+              <td>
+                <span [class.text-success]="cat.pagoObligatorio" [class.text-secondary]="!cat.pagoObligatorio">
+                  {{ cat.pagoObligatorio ? 'Sí' : 'No' }}
+                </span>
+              </td>
+            </ng-container>
+        
+            <!-- Liquidaciones -->
+            <ng-template #filaNoFeriado>
+              <ng-container *ngIf="catalogoActivo === 'motivos-liquidacion'; else filaNormal">
+                <td>{{ cat.pagaPreaviso ? 'Sí' : 'No' }}</td>
+                <td>{{ cat.pagaCesantia ? 'Sí' : 'No' }}</td>
+              </ng-container>
+            </ng-template>
+        
+            <!-- Otros catálogos -->
+            <ng-template #filaNormal>
+              <td>{{ cat.descripcion }}</td>
+            </ng-template>
+        
             <td>
-              <button
-                type="button"
-                class="btn btn-sm btn-outline-primary"
-                (click)="editarCatalogo(cat)">
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="editarCatalogo(cat)">
                 Editar
               </button>
             </td>
           </tr>
-          <tr
-            *ngIf="catalogos.filter(item => item.tipoKey === catalogoActivo).length === 0">
-            <td colspan="4" class="text-center text-muted py-4">No hay catálogos registrados.</td>
+        
+          <tr *ngIf="catalogos.filter(item => item.tipoKey === catalogoActivo).length === 0">
+            <td [attr.colspan]="
+              catalogoActivo === 'feriados' || catalogoActivo === 'motivos-liquidacion' ? 5 : 4"
+              class="text-center text-muted py-4">
+              No hay catálogos registrados.
+            </td>
           </tr>
         </tbody>
       </table>
@@ -522,26 +560,45 @@
 
           <!-- Campos para PARÁMETROS -->
           <ng-container *ngIf="catalogoForm.get('tipoCatalogo')?.value === 'parametros'; else camposCatalogoEstandar">
-            <div class="mb-3">
-              <label class="form-label">Clave (minúsculas, números, punto o guion bajo)</label>
-              <input
-                type="text"
-                class="form-control"
-                formControlName="clave"
-                [readonly]="!!editandoCatalogoId"
-                placeholder="ej. porcentaje_aguinaldo">
-            </div>
+  <div class="mb-3">
+    <label class="form-label">Clave técnica (minúsculas, números, punto o guion bajo)</label>
+    <input
+      type="text"
+      class="form-control"
+      formControlName="clave"
+      [readonly]="!!editandoCatalogoId"
+      placeholder="ej. planilla.periodos_por_mes">
+  </div>
 
-            <div class="mb-3">
-              <label class="form-label">Valor</label>
-              <input type="text" class="form-control" formControlName="valor" placeholder="Valor del parámetro">
-            </div>
+  <div class="alert alert-light border py-2" *ngIf="infoParametroActual as info">
+    <strong>{{ info.grupo }} · {{ info.etiqueta }}</strong>
+    <div class="small text-muted" *ngIf="info.ayuda">{{ info.ayuda }}</div>
+  </div>
 
-            <div class="mb-3">
-              <label class="form-label">Descripción</label>
-              <textarea class="form-control" formControlName="descripcion" rows="2"></textarea>
-            </div>
-          </ng-container>
+  <div class="mb-3">
+    <label class="form-label">
+      Valor
+      <span *ngIf="infoParametroActual?.unidad">({{ infoParametroActual?.unidad }})</span>
+    </label>
+
+    <select
+      class="form-select"
+      formControlName="valor"
+      *ngIf="infoParametroActual?.opciones as opciones; else valorLibre">
+      <option value="" disabled>Seleccione una opción</option>
+      <option *ngFor="let o of opciones" [value]="o.valor">{{ o.texto }}</option>
+    </select>
+
+    <ng-template #valorLibre>
+      <input type="number" step="any" class="form-control" formControlName="valor" placeholder="Valor del parámetro">
+    </ng-template>
+  </div>
+
+  <div class="mb-3">
+    <label class="form-label">Descripción</label>
+    <textarea class="form-control" formControlName="descripcion" rows="2"></textarea>
+  </div>
+</ng-container>
 
           <!-- Campos para DEPARTAMENTOS, FERIADOS, MOTIVOS, HORAS EXTRA Y PERMISOS -->
           <ng-template #camposCatalogoEstandar>
@@ -550,9 +607,82 @@
               <input type="text" class="form-control" formControlName="nombre">
             </div>
 
-            <div class="mb-3" *ngIf="catalogoForm.get('tipoCatalogo')?.value === 'feriados'">
-              <label class="form-label">Fecha</label>
-              <input type="date" class="form-control" formControlName="fecha">
+            <!-- CONFIGURACIÓN DE FERIADOS -->
+            <div *ngIf="catalogoForm.get('tipoCatalogo')?.value === 'feriados'">
+            
+            <div class="mb-3">
+              <label class="form-label">Tipo de feriado</label>
+              <select class="form-select" formControlName="tipo" (change)="cambiarTipoFeriado()">
+                <option value="Oficial">Oficial</option>
+                <option value="Extraordinario">Extraordinario</option>
+              </select>
+            </div>
+            
+              <div class="mb-3">
+                <label class="form-label">Regla de fecha</label>
+                <select class="form-select" formControlName="reglaFecha">
+                  <option value="Fija" *ngIf="catalogoForm.get('tipo')?.value === 'Oficial'">
+                    Fecha fija (se repite cada año)
+                  </option>
+                  <option value="JuevesSanto" *ngIf="catalogoForm.get('tipo')?.value === 'Oficial'">
+                    Jueves Santo
+                  </option>
+                  <option value="ViernesSanto" *ngIf="catalogoForm.get('tipo')?.value === 'Oficial'">
+                    Viernes Santo
+                  </option>
+                  <option value="Especifica" *ngIf="catalogoForm.get('tipo')?.value === 'Extraordinario'">
+                    Fecha específica
+                  </option>
+                </select>
+              </div>
+            
+              <!-- Fecha fija -->
+              <div *ngIf="catalogoForm.get('reglaFecha')?.value === 'Fija'" class="row">
+                <div class="col-md-6 mb-3">
+                  <label class="form-label">Día</label>
+                  <input type="number" class="form-control" formControlName="dia" min="1" max="31">
+                </div>
+            
+                <div class="col-md-6 mb-3">
+                  <label class="form-label">Mes</label>
+                  <select class="form-select" formControlName="mes">
+                    <option [ngValue]="null">Seleccione</option>
+                    <option [ngValue]="1">Enero</option>
+                    <option [ngValue]="2">Febrero</option>
+                    <option [ngValue]="3">Marzo</option>
+                    <option [ngValue]="4">Abril</option>
+                    <option [ngValue]="5">Mayo</option>
+                    <option [ngValue]="6">Junio</option>
+                    <option [ngValue]="7">Julio</option>
+                    <option [ngValue]="8">Agosto</option>
+                    <option [ngValue]="9">Septiembre</option>
+                    <option [ngValue]="10">Octubre</option>
+                    <option [ngValue]="11">Noviembre</option>
+                    <option [ngValue]="12">Diciembre</option>
+                  </select>
+                </div>
+              </div>
+            
+              <!-- Fecha extraordinaria -->
+              <div *ngIf="catalogoForm.get('reglaFecha')?.value === 'Especifica'">
+                <div class="mb-3">
+                  <label class="form-label">Fecha específica</label>
+                  <input type="date" class="form-control" formControlName="fechaEspecifica">
+                </div>
+            
+                <div class="mb-3">
+                  <label class="form-label">Año de vigencia</label>
+                  <input type="number" class="form-control" formControlName="anioVigencia" min="1900" max="2100">
+                </div>
+              </div>
+            
+              <div class="form-check mb-3">
+                <input type="checkbox" class="form-check-input" id="pagoObligatorio" formControlName="pagoObligatorio">
+                <label class="form-check-label" for="pagoObligatorio">
+                  Pago obligatorio
+                </label>
+              </div>
+            
             </div>
 
             <div class="mb-3" *ngIf="catalogoForm.get('tipoCatalogo')?.value === 'tipos-hora-extra'">

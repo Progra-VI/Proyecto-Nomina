@@ -1,0 +1,21 @@
+<div class="selector-hora">
+
+  <div class="fila-hora">
+    <select [ngModel]="hora" (ngModelChange)="cambiarHora($event)" aria-label="Hora">
+      <option value="" disabled>Hora</option>
+      <option *ngFor="let h of horas" [value]="h">{{ h }}</option>
+    </select>
+
+    <span class="separador">:</span>
+
+    <select [ngModel]="minuto" (ngModelChange)="cambiarMinuto($event)" aria-label="Minutos">
+      <option *ngFor="let m of minutos" [value]="m">{{ m }}</option>
+    </select>
+  </div>
+
+  <div class="periodo" role="group" aria-label="AM o PM">
+    <button type="button" [class.activo]="periodo === 'AM'" (click)="cambiarPeriodo('AM')">AM</button>
+    <button type="button" [class.activo]="periodo === 'PM'" (click)="cambiarPeriodo('PM')">PM</button>
+  </div>
+
+</div>

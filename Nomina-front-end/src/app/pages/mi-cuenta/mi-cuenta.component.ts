@@ -13,7 +13,7 @@ interface Aviso {
 @Component({
   selector: 'app-mi-cuenta',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, BotonDashboardComponent],
+  imports: [CommonModule, FormsModule, BotonDashboardComponent],
   templateUrl: './mi-cuenta.component.html',
   styleUrl: './mi-cuenta.component.css'
 })
