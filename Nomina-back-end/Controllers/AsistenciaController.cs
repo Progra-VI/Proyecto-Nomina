@@ -91,8 +91,17 @@ public class AsistenciaController : ControllerBase
     [Authorize(Roles = Roles.RRHH)]
     public async Task<IActionResult> Ajustar(AjusteAsistenciaDto dto)
     {
-        var (ok, error) = await _service.Ajustar(UsuarioActualId, dto.UsuarioId, dto.Fecha,
-            dto.HoraEntrada, dto.HoraSalida, dto.Justificacion);
+        if (string.Equals(dto.UsuarioId, UsuarioActualId, StringComparison.Ordinal))
+            return Forbid();
+
+        var (ok, error) = await _service.Ajustar(
+            UsuarioActualId,
+            dto.UsuarioId,
+            dto.Fecha,
+            dto.HoraEntrada,
+            dto.HoraSalida,
+            dto.Justificacion
+        );
 
         return ok ? NoContent() : BadRequest(new { mensaje = error });
     }
