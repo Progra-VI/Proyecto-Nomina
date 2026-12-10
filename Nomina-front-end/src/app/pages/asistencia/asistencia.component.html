@@ -21,8 +21,12 @@
         </span>
       </div>
       <div class="acciones-marcaje">
-        <button class="btn-entrada" [disabled]="!puedeMarcarEntrada" (click)="marcar('entrada')">▶ Marcar Entrada</button>
-        <button class="btn-salida" [disabled]="!puedeMarcarSalida" (click)="marcar('salida')">⏹ Marcar Salida</button>
+        <button type="button" class="btn-entrada" [disabled]="!puedeMarcarEntrada" (click)="marcar('entrada')">
+          ▶ Marcar Entrada
+        </button>
+        <button type="button" class="btn-salida" [disabled]="!puedeMarcarSalida" (click)="marcar('salida')">
+          ⏹ Marcar Salida
+        </button>
       </div>
     </div>
   </div>
@@ -98,9 +102,11 @@
               </td>
               @if (esRRHH) {
                 <td>
-                  <button class="btn-ajustar" (click)="abrirAjuste(reg)" title="Ajuste manual RR.HH.">
-                    ✏️ Ajustar
-                  </button>
+                  @if (puedeAjustar(reg)) {
+                    <button class="btn-ajustar" (click)="abrirAjuste(reg)" title="Ajuste manual RR.HH.">
+                      ✏️ Ajustar
+                    </button>
+                  }
                 </td>
               }
             </tr>

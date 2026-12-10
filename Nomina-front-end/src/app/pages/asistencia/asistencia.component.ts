@@ -32,60 +32,77 @@ export class AsistenciaComponent implements OnInit, OnDestroy {
   editJustificacion = '';
 
   rol = this.leerRol();
-get esRRHH(): boolean { return this.rol === 'RRHH'; }
-get puedeVerTodos(): boolean { return this.rol === 'RRHH' || this.rol === 'Jefatura'; }
+  usuarioActualId = this.leerUsuarioId();
 
-get puedeMarcarEntrada(): boolean {
-  return !this.miRegistroHoy?.horaEntrada;
-}
-get puedeMarcarSalida(): boolean {
-  return !!this.miRegistroHoy?.horaEntrada && !this.miRegistroHoy?.horaSalida;
-}
+  get esRRHH(): boolean { return this.rol === 'RRHH'; }
+  get puedeVerTodos(): boolean { return this.rol === 'RRHH' || this.rol === 'Jefatura'; }
 
-private leerRol(): string {
-  try {
-    const token = localStorage.getItem('token'); // ajusta la clave a la que uses
-    if (!token) return '';
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+  get puedeMarcarEntrada(): boolean {
+    return !this.miRegistroHoy?.horaEntrada;
+  }
+  get puedeMarcarSalida(): boolean {
+    return !!this.miRegistroHoy?.horaEntrada && !this.miRegistroHoy?.horaSalida;
+  }
+
+  puedeAjustar(reg: AsistenciaDto): boolean {
+    return this.esRRHH && reg.usuarioId !== this.usuarioActualId;
+  }
+
+  private leerTokenPayload(): Record<string, any> | null {
+    try {
+      const token = localStorage.getItem('token'); // ajusta la clave a la que uses
+      if (!token) return null;
+      return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    } catch {
+      return null;
+    }
+  }
+
+  private leerRol(): string {
+    const payload = this.leerTokenPayload();
+    if (!payload) return '';
     return payload['role']
       ?? payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']
       ?? '';
-  } catch {
-    return '';
   }
-}
 
+  private leerUsuarioId(): string {
+    const payload = this.leerTokenPayload();
+    if (!payload) return '';
+    return payload['sub']
+      ?? payload['nameid']
+      ?? payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier']
+      ?? '';
+  }
 
+  private fechaHoyLocal(): string {
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  }
 
-private fechaHoyLocal(): string {
-  const d = new Date();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
+  cargarMiEstadoHoy(): void {
+    const hoy = this.fechaHoyLocal();
 
-cargarMiEstadoHoy(): void {
-  const hoy = this.fechaHoyLocal();
-
-  this.asistenciaService.miHistorial(hoy, hoy).subscribe({
-    next: data => {
-      this.miRegistroHoy = data[0] ?? null;
-      this.cdr.detectChanges();
-    },
-    error: () => {
-      this.miRegistroHoy = null;
-      this.cdr.detectChanges();
-    }
-  });
-}
-
+    this.asistenciaService.miHistorial(hoy, hoy).subscribe({
+      next: data => {
+        this.miRegistroHoy = data[0] ?? null;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.miRegistroHoy = null;
+        this.cdr.detectChanges();
+      }
+    });
+  }
 
   private relojInterval?: ReturnType<typeof setInterval>;
 
   constructor(
-  private asistenciaService: AsistenciaService,
-  private cdr: ChangeDetectorRef
-) {}
+    private asistenciaService: AsistenciaService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit(): void {
     this.actualizarReloj();
@@ -107,24 +124,25 @@ cargarMiEstadoHoy(): void {
       day: 'numeric'
     });
     this.horaActual = ahora.toTimeString().slice(0, 8);
+    this.cdr.detectChanges();
   }
 
-cargarDatos(): void {
-  const peticion = this.puedeVerTodos
-    ? this.asistenciaService.listar(undefined, undefined, this.filtroFechaInicio, this.filtroFechaFin)
-    : this.asistenciaService.miHistorial(this.filtroFechaInicio, this.filtroFechaFin);
+  cargarDatos(): void {
+    const peticion = this.puedeVerTodos
+      ? this.asistenciaService.listar(undefined, undefined, this.filtroFechaInicio, this.filtroFechaFin)
+      : this.asistenciaService.miHistorial(this.filtroFechaInicio, this.filtroFechaFin);
 
-  peticion.subscribe({
-    next: data => {
-      this.registros = data;
-      this.cdr.detectChanges();
-    },
-    error: err => {
-      this.mensajeAlerta = err.error?.mensaje ?? 'No se pudieron cargar los registros.';
-      this.cdr.detectChanges();
-    }
-  });
-}
+    peticion.subscribe({
+      next: data => {
+        this.registros = data;
+        this.cdr.detectChanges();
+      },
+      error: err => {
+        this.mensajeAlerta = err.error?.mensaje ?? 'No se pudieron cargar los registros.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
 
   limpiarFiltros(): void {
     this.filtroEmpleado = '';
@@ -135,19 +153,29 @@ cargarDatos(): void {
   }
 
   marcar(tipo: 'entrada' | 'salida'): void {
-    this.asistenciaService.marcar(tipo).subscribe({
-      next: () => {
-        this.mensajeAlerta = tipo === 'entrada'
-          ? 'Entrada registrada correctamente.'
-          : 'Salida registrada correctamente.';
-        this.cargarDatos();
-        this.cargarMiEstadoHoy();
-      },
-      error: err => (this.mensajeAlerta = err.error?.mensaje ?? 'No se pudo registrar la marca.')
-    });
-  }
+  console.log('Clic en marcar:', tipo);
+  this.asistenciaService.marcar(tipo).subscribe({
+    next: () => {
+      this.mensajeAlerta = tipo === 'entrada'
+        ? 'Entrada registrada correctamente.'
+        : 'Salida registrada correctamente.';
+      this.cargarDatos();
+      this.cargarMiEstadoHoy();
+      this.cdr.detectChanges();
+    },
+    error: err => {
+      console.error('Error al marcar:', err);
+      this.mensajeAlerta = err.error?.mensaje ?? 'No se pudo registrar la marca.';
+      this.cdr.detectChanges();
+    }
+  });
+}
 
   abrirAjuste(reg: AsistenciaDto): void {
+    if (!this.puedeAjustar(reg)) {
+      this.mensajeAlerta = 'No puedes ajustar tus propios registros de asistencia.';
+      return;
+    }
     this.registroEditando = reg;
     this.editEntrada = reg.horaEntrada ?? '';
     this.editSalida = reg.horaSalida ?? '';
@@ -161,7 +189,6 @@ cargarDatos(): void {
 
   guardarAjuste(): void {
     if (!this.registroEditando || !this.editJustificacion.trim()) return;
-    
 
     this.asistenciaService.ajustar({
       usuarioId: this.registroEditando.usuarioId,
@@ -171,12 +198,16 @@ cargarDatos(): void {
       justificacion: this.editJustificacion.trim()
     }).subscribe({
       next: () => {
-      this.mensajeAlerta = 'Ajuste de asistencia guardado.';
-      this.cerrarAjuste();
-      this.cargarDatos();
-      this.cargarMiEstadoHoy();
-},
-      error: err => (this.mensajeAlerta = err.error?.mensaje ?? 'No se pudo guardar el ajuste.')
+        this.mensajeAlerta = 'Ajuste de asistencia guardado.';
+        this.cerrarAjuste();
+        this.cargarDatos();
+        this.cargarMiEstadoHoy();
+        this.cdr.detectChanges();
+      },
+      error: err => {
+        this.mensajeAlerta = err.error?.mensaje ?? 'No se pudo guardar el ajuste.';
+        this.cdr.detectChanges();
+      }
     });
   }
 }
