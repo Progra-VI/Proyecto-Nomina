@@ -21,14 +21,13 @@
           <label class="form-label">Mes (1-12)</label>
           <input type="number" min="1" max="12" class="form-control" [(ngModel)]="nuevaPlanilla.mes" name="mes" required />
         </div>
-        <div class="col-md-3">
-          <label class="form-label">Quincena (si aplica)</label>
-          <select class="form-select" [(ngModel)]="nuevaPlanilla.quincena" name="quincena">
-            <option [ngValue]="null">Mensual (sin quincena)</option>
-            <option [ngValue]="1">Quincena 1 (1 - 15)</option>
-            <option [ngValue]="2">Quincena 2 (16 - fin de mes)</option>
-          </select>
-        </div>
+       <div class="col-md-3">
+  <label class="form-label">Quincena</label>
+  <select class="form-select" [(ngModel)]="nuevaPlanilla.quincena" name="quincena" required>
+    <option [ngValue]="1">Quincena 1 (1 - 15)</option>
+    <option [ngValue]="2">Quincena 2 (16 - fin de mes)</option>
+  </select>
+</div>
         <div class="col-md-3">
           <button type="submit" class="btn btn-primary w-100">Crear Borrador</button>
         </div>

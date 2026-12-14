@@ -69,7 +69,12 @@ export const routes: Routes = [
         canActivate: [RolGuard],
         data: { roles: ['RRHH'] }
       },
-      
+      {
+      path: 'mis-boletas',
+      loadComponent: () => import('./pages/mis-boletas/mis-boletas.component').then(m => m.MisBoletasComponent),
+      canActivate: [RolGuard],
+      data: { roles: ['Empleado', 'Jefatura', 'RRHH'] }
+      },
     ]
   },
   { path: '**', redirectTo: 'login' }
