@@ -1,0 +1,99 @@
+<app-boton-dashboard></app-boton-dashboard>
+
+<div class="container py-3">
+  <h2>Mis boletas de pago</h2>
+  <p class="text-muted">Aquí aparecen las boletas de las planillas que RR.HH. ya aprobó.</p>
+
+  @if (error) {
+    <div class="alert alert-danger">{{ error }}</div>
+  }
+
+  @if (cargando) {
+    <p>Cargando tus boletas...</p>
+  }
+
+  <div class="table-responsive mb-4">
+    <table class="table table-bordered table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Período</th>
+          <th>Rango</th>
+          <th>Estado</th>
+          <th>Ingresos</th>
+          <th>Deducciones</th>
+          <th>Salario neto</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (b of boletas; track b.id) {
+          <tr>
+            <td>
+              {{ b.anio }}-{{ b.mes | number:'2.0' }}
+              @if (b.quincena) { (Q{{ b.quincena }}) }
+            </td>
+            <td>{{ b.desde }} a {{ b.hasta }}</td>
+            <td>{{ b.estadoPlanilla }}</td>
+            <td>{{ b.totalIngresos | number:'1.2-2' }}</td>
+            <td>{{ b.totalDeducciones | number:'1.2-2' }}</td>
+            <td><strong>{{ b.salarioNeto | number:'1.2-2' }}</strong></td>
+            <td class="d-flex flex-wrap gap-1">
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="abrir(b)">
+                {{ seleccionada?.id === b.id ? 'Ocultar detalle' : 'Ver detalle' }}
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger" (click)="descargarPdf(b)">PDF</button>
+            </td>
+          </tr>
+        } @empty {
+          @if (!cargando) {
+            <tr>
+              <td colspan="7" class="text-center text-muted">
+                Todavía no tienes boletas disponibles. Aparecerán cuando RR.HH. apruebe una planilla.
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (seleccionada; as b) {
+    <div class="card">
+      <div class="card-body">
+        <h5 class="card-title">
+          Detalle: {{ b.desde }} a {{ b.hasta }}
+          <small class="text-muted">· {{ b.nombreEmpleado }} ({{ b.identificacion }}) · {{ b.puesto }}</small>
+        </h5>
+
+        <div class="row mt-3">
+          <div class="col-md-6">
+            <h6>Ingresos</h6>
+            <div class="d-flex justify-content-between"><span>Salario base mensual</span><span>{{ b.salarioBase | number:'1.2-2' }}</span></div>
+            <div class="d-flex justify-content-between"><span>Salario ({{ b.diasLaborados }} días)</span><span>{{ b.ingresoSalario | number:'1.2-2' }}</span></div>
+            <div class="d-flex justify-content-between"><span>Vacaciones ({{ b.diasVacaciones }} días)</span><span>{{ b.ingresoVacaciones | number:'1.2-2' }}</span></div>
+            <div class="d-flex justify-content-between"><span>Horas extra ({{ b.horasExtra }} h)</span><span>{{ b.ingresoHorasExtra | number:'1.2-2' }}</span></div>
+            <hr class="my-2" />
+            <div class="d-flex justify-content-between"><strong>Total ingresos</strong><strong>{{ b.totalIngresos | number:'1.2-2' }}</strong></div>
+          </div>
+
+          <div class="col-md-6">
+            <h6>Deducciones</h6>
+            <div class="d-flex justify-content-between"><span>Ausencias injustificadas ({{ b.ausenciasInjustificadas }})</span><span>{{ b.deduccionAusencias | number:'1.2-2' }}</span></div>
+            <div class="d-flex justify-content-between"><span>Permisos sin goce</span><span>{{ b.deduccionPermisos | number:'1.2-2' }}</span></div>
+            @for (c of b.cargasSociales; track c.nombre) {
+              <div class="d-flex justify-content-between"><span>{{ c.nombre }} ({{ c.porcentaje }}%)</span><span>{{ c.monto | number:'1.2-2' }}</span></div>
+            }
+            <div class="d-flex justify-content-between"><span>Impuesto sobre la renta</span><span>{{ b.impuestoRenta | number:'1.2-2' }}</span></div>
+            <hr class="my-2" />
+            <div class="d-flex justify-content-between"><strong>Total deducciones</strong><strong>{{ b.totalDeducciones | number:'1.2-2' }}</strong></div>
+          </div>
+        </div>
+
+        <div class="alert alert-success mt-3 mb-0 d-flex justify-content-between">
+          <strong>Salario neto</strong>
+          <strong>{{ b.salarioNeto | number:'1.2-2' }}</strong>
+        </div>
+      </div>
+    </div>
+  }
+</div>

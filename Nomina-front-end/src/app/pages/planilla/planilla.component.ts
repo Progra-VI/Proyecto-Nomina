@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PlanillaService } from '../../core/services/planilla.service';
@@ -17,6 +17,7 @@ import {
 })
 export class PlanillaComponent implements OnInit {
   private service = inject(PlanillaService);
+  private cdr = inject(ChangeDetectorRef);
 
   planillas: PlanillaRespuestaDto[] = [];
   detalleSeleccionado: PlanillaDetalleDto | null = null;
@@ -31,12 +32,12 @@ export class PlanillaComponent implements OnInit {
   nuevaPlanilla: PlanillaCrearDto = {
     anio: new Date().getFullYear(),
     mes: new Date().getMonth() + 1,
-    quincena: null
+    quincena: new Date().getDate() <= 15 ? 1 : 2
   };
 
   toggleBoleta(id: string): void {
-  this.boletaAbierta = this.boletaAbierta === id ? null : id;
-}
+    this.boletaAbierta = this.boletaAbierta === id ? null : id;
+  }
 
   ngOnInit(): void {
     this.cargarPlanillas();
@@ -50,34 +51,34 @@ export class PlanillaComponent implements OnInit {
       next: (data) => {
         this.planillas = data;
         this.cargando = false;
+        this.cdr.detectChanges();
       },
       error: (err) => {
         this.error = err?.error?.mensaje || 'No se pudieron cargar las planillas.';
         this.cargando = false;
+        this.cdr.detectChanges();
       }
     });
   }
 
   crearPlanilla(): void {
-    this.error = '';
-    this.mensaje = '';
+    this.limpiarAlertas();
 
     const payload: PlanillaCrearDto = {
       anio: Number(this.nuevaPlanilla.anio),
       mes: Number(this.nuevaPlanilla.mes),
-      quincena:
-        this.nuevaPlanilla.quincena === null || this.nuevaPlanilla.quincena === undefined || String(this.nuevaPlanilla.quincena) === ''
-          ? null
-          : Number(this.nuevaPlanilla.quincena)
+      quincena: Number(this.nuevaPlanilla.quincena)
     };
 
     this.service.crear(payload).subscribe({
       next: () => {
         this.mensaje = 'Planilla creada en estado Borrador.';
+        this.filtroAnio = payload.anio;
         this.cargarPlanillas();
       },
       error: (err) => {
         this.error = err?.error?.mensaje || 'No se pudo crear la planilla.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -88,11 +89,12 @@ export class PlanillaComponent implements OnInit {
       next: () => {
         this.mensaje = 'Planilla calculada correctamente.';
         this.cargarPlanillas();
-       if (this.detalleSeleccionado?.planilla.id === id) this.verDetalle(id, false);
+        if (this.detalleSeleccionado?.planilla.id === id) this.verDetalle(id, false);
         if (this.reporteSeleccionado?.planilla.id === id) this.verReporte(id, false);
       },
       error: (err) => {
         this.error = err?.error?.mensaje || 'No se pudo calcular la planilla.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -103,10 +105,11 @@ export class PlanillaComponent implements OnInit {
       next: () => {
         this.mensaje = 'Planilla aprobada.';
         this.cargarPlanillas();
-        if (this.detalleSeleccionado?.planilla.id === id) this.verDetalle(id);
+        if (this.detalleSeleccionado?.planilla.id === id) this.verDetalle(id, false);
       },
       error: (err) => {
         this.error = err?.error?.mensaje || 'No se pudo aprobar la planilla.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -117,33 +120,47 @@ export class PlanillaComponent implements OnInit {
       next: () => {
         this.mensaje = 'Planilla marcada como pagada.';
         this.cargarPlanillas();
-        if (this.detalleSeleccionado?.planilla.id === id) this.verDetalle(id);
+        if (this.detalleSeleccionado?.planilla.id === id) this.verDetalle(id, false);
       },
       error: (err) => {
         this.error = err?.error?.mensaje || 'No se pudo marcar como pagada.';
+        this.cdr.detectChanges();
       }
     });
   }
 
-verDetalle(id: string, limpiar = true): void {
-  if (limpiar) this.limpiarAlertas();
-  this.reporteSeleccionado = null;
+  verDetalle(id: string, limpiar = true): void {
+    if (limpiar) this.limpiarAlertas();
+    this.reporteSeleccionado = null;
+    this.boletaAbierta = null;
 
-  this.service.obtenerDetalle(id).subscribe({
-    next: (det) => (this.detalleSeleccionado = det),
-    error: (err) => (this.error = err?.error?.mensaje || 'No se pudo cargar el detalle de boletas.')
-  });
-}
+    this.service.obtenerDetalle(id).subscribe({
+      next: (det) => {
+        this.detalleSeleccionado = det;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.error = err?.error?.mensaje || 'No se pudo cargar el detalle de boletas.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
 
-verReporte(id: string, limpiar = true): void {
-  if (limpiar) this.limpiarAlertas();
-  this.detalleSeleccionado = null;
+  verReporte(id: string, limpiar = true): void {
+    if (limpiar) this.limpiarAlertas();
+    this.detalleSeleccionado = null;
 
-  this.service.obtenerReporte(id).subscribe({
-    next: (rep) => (this.reporteSeleccionado = rep),
-    error: (err) => (this.error = err?.error?.mensaje || 'No se pudo cargar el reporte por departamento.')
-  });
-}
+    this.service.obtenerReporte(id).subscribe({
+      next: (rep) => {
+        this.reporteSeleccionado = rep;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.error = err?.error?.mensaje || 'No se pudo cargar el reporte por departamento.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
 
   descargarPdf(p: PlanillaRespuestaDto): void {
     this.limpiarAlertas();
@@ -158,6 +175,7 @@ verReporte(id: string, limpiar = true): void {
       },
       error: () => {
         this.error = 'No se pudo descargar el PDF (verifica que la planilla tenga boletas calculadas).';
+        this.cdr.detectChanges();
       }
     });
   }
