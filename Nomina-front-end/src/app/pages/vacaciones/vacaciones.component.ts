@@ -90,7 +90,7 @@ export class VacacionesComponent implements OnInit {
   }
 
   get puedeCrear(): boolean {
-    return this.esEmpleado || this.esJefatura;
+    return this.esEmpleado || this.esJefatura || this.esRRHH;
   }
 
   get puedeResolver(): boolean {

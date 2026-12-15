@@ -192,17 +192,17 @@ public class VacacionService
         if (esCEO)
         {
             var departamentoRRHH =
-                await _departamentos.ObtenerPorNombre("RR HH");
+                await _departamentos.ObtenerPorNombre("Recursos Humanos");
 
             if (departamentoRRHH == null)
-                return Resultado.Fallo("No se encontró el departamento RR HH.", 404);
+                return Resultado.Fallo("No se encontró el departamento Recursos Humanos.", 404);
 
             var jefeRRHH =
                 await _usuarios.ObtenerJefeRRHH(departamentoRRHH.Id!);
 
             if (jefeRRHH == null || jefeRRHH.Id != jefeId)
                 return Resultado.Fallo(
-                    "Solo el jefe de RR HH puede resolver las vacaciones del CEO.",
+                    "Solo el jefe de Recursos Humanos puede resolver las vacaciones del CEO.",
                     403);
         }
         else if (empleado.JefaturaDirectaId != jefeId)
@@ -253,35 +253,42 @@ public class VacacionService
     {
         var todos = await _usuarios.ObtenerTodos();
 
-        bool esJefeRRHH = false;
+        IEnumerable<Usuario> universo = rol switch
+        {
+            Roles.RRHH => todos,
 
+            Roles.Jefatura => todos.Where(u =>
+                u.Id == solicitanteId ||
+                u.JefaturaDirectaId == solicitanteId),
+
+            _ => todos.Where(u => u.Id == solicitanteId)
+        };
+
+        // Permitir que el jefe de Recursos Humanos vea también
+        // las vacaciones del Gerente.
         if (rol == Roles.Jefatura)
         {
             var departamentoRRHH =
-                await _departamentos.ObtenerPorNombre("RR HH");
+                await _departamentos.ObtenerPorNombre("Recursos Humanos");
 
             if (departamentoRRHH != null)
             {
                 var jefeRRHH =
                     await _usuarios.ObtenerJefeRRHH(departamentoRRHH.Id!);
 
-                esJefeRRHH = jefeRRHH?.Id == solicitanteId;
+                var gerente = await _usuarios.ObtenerCEO();
+
+                if (jefeRRHH?.Id == solicitanteId && gerente != null)
+                {
+                    universo = universo.Append(gerente);
+                }
             }
         }
-
-        IEnumerable<Usuario> universo =
-            rol == Roles.RRHH || esJefeRRHH
-                ? todos
-                : rol == Roles.Jefatura
-                    ? todos.Where(u =>
-                        u.Id == solicitanteId ||
-                        u.JefaturaDirectaId == solicitanteId)
-                    : todos.Where(u => u.Id == solicitanteId);
 
         if (!string.IsNullOrWhiteSpace(usuarioId))
             universo = universo.Where(u => u.Id == usuarioId);
 
-        var ids = universo.Select(u => u.Id!).ToList();
+        var ids = universo.Select(u => u.Id!).Distinct().ToList();
 
         if (ids.Count == 0) return new();
 
@@ -318,15 +325,22 @@ public class VacacionService
         if (rol == Roles.Jefatura)
         {
             var departamentoRRHH =
-                await _departamentos.ObtenerPorNombre("RR HH");
+                await _departamentos.ObtenerPorNombre("Recursos Humanos");
 
             if (departamentoRRHH != null)
             {
                 var jefeRRHH =
                     await _usuarios.ObtenerJefeRRHH(departamentoRRHH.Id!);
 
-                if (jefeRRHH?.Id == solicitanteId)
+                var gerente = await _usuarios.ObtenerCEO();
+
+                // El jefe de Recursos Humanos puede consultar
+                // la solicitud del Gerente.
+                if (jefeRRHH?.Id == solicitanteId &&
+                    gerente?.Id == objetivoId)
+                {
                     return true;
+                }
             }
         }
 
