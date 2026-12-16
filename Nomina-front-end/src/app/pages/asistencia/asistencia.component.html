@@ -36,10 +36,10 @@
   }
 
   <div class="tabs-asistencia">
-    <button [class.activo]="vistaActiva === 'marcas'" (click)="vistaActiva = 'marcas'">
+    <button type="button" [class.activo]="vistaActiva === 'marcas'" (click)="seleccionarPestana('marcas')">
       📋 Registro Diario de Marcas
     </button>
-    <button [class.activo]="vistaActiva === 'resumen'" (click)="vistaActiva = 'resumen'">
+    <button type="button" [class.activo]="vistaActiva === 'resumen'" (click)="seleccionarPestana('resumen')">
       📊 Resumen Mensual y Cálculo de Planilla
     </button>
   </div>
@@ -57,7 +57,7 @@
         <input type="date" [(ngModel)]="filtroFechaFin" (change)="cargarDatos()" />
       </div>
 
-      <button class="btn-limpiar" (click)="limpiarFiltros()">Limpiar</button>
+      <button type="button" class="btn-limpiar" (click)="limpiarFiltros()">Limpiar</button>
     </div>
 
     <div class="tabla-contenedor">
@@ -103,7 +103,7 @@
               @if (esRRHH) {
                 <td>
                   @if (puedeAjustar(reg)) {
-                    <button class="btn-ajustar" (click)="abrirAjuste(reg)" title="Ajuste manual RR.HH.">
+                    <button type="button" class="btn-ajustar" (click)="abrirAjuste(reg)" title="Ajuste manual RR.HH.">
                       ✏️ Ajustar
                     </button>
                   }
@@ -122,12 +122,54 @@
     </div>
   }
 
-  <!-- VISTA 2: RESUMEN (pendiente de conectar al endpoint /resumen) -->
+  <!-- VISTA 2: RESUMEN MENSUAL Y BOLETA PDF -->
   @if (vistaActiva === 'resumen') {
     <div class="tabla-contenedor">
       <div class="banner-planilla">
-        <span>💡 <strong>Integración con Nómina:</strong> Las ausencias injustificadas aplican deducción automática y las horas extra validadas se suman al pago mensual.</span>
+        <span>💡 <strong>{{ nombrePlanilla }}:</strong> Consulta la acumulación mensual por colaborador, días, horas trabajadas, puntos y total pagado.</span>
       </div>
+
+      <div class="barra-filtros">
+        @if (puedeVerTodos) {
+          <div class="campo-filtro">
+            <label>Colaborador</label>
+            <select [(ngModel)]="usuarioResumenId" (change)="cargarResumen()">
+              <option value="">Mi propio resumen</option>
+              @for (emp of empleadosDisponibles; track emp.usuarioId) {
+                <option [value]="emp.usuarioId">{{ emp.nombreEmpleado }}</option>
+              }
+            </select>
+          </div>
+        }
+
+        <div class="campo-filtro">
+          <label>Mes</label>
+          <select [(ngModel)]="mesResumen" (change)="cargarResumen()">
+            <option [ngValue]="1">Enero</option>
+            <option [ngValue]="2">Febrero</option>
+            <option [ngValue]="3">Marzo</option>
+            <option [ngValue]="4">Abril</option>
+            <option [ngValue]="5">Mayo</option>
+            <option [ngValue]="6">Junio</option>
+            <option [ngValue]="7">Julio</option>
+            <option [ngValue]="8">Agosto</option>
+            <option [ngValue]="9">Septiembre</option>
+            <option [ngValue]="10">Octubre</option>
+            <option [ngValue]="11">Noviembre</option>
+            <option [ngValue]="12">Diciembre</option>
+          </select>
+        </div>
+
+        <div class="campo-filtro">
+          <label>Año</label>
+          <input type="number" [(ngModel)]="anioResumen" (change)="cargarResumen()" min="2020" max="2100" />
+        </div>
+
+        <button type="button" class="btn-limpiar" (click)="descargarResumenPdf()" [disabled]="!resumenActual">
+          📄 Descargar PDF
+        </button>
+      </div>
+
       <table class="tabla-datos">
         <thead>
           <tr>
@@ -138,28 +180,58 @@
             <th>Ausencias Injust.</th>
             <th>Horas Trabajadas</th>
             <th>Horas Extra Valid.</th>
-            <th>Impacto en Planilla</th>
+            <th>Total Pagado</th>
           </tr>
         </thead>
         <tbody>
           @for (res of resumenMensual; track $index) {
             <tr>
-              <td><strong>{{ res.nombreEmpleado }}</strong></td>
-              <td>{{ res.diasLaborados }} días</td>
-              <td>{{ res.tardias }}</td>
-              <td>{{ res.ausenciasJustificadas }}</td>
-              <td>{{ res.ausenciasInjustificadas }}</td>
-              <td><strong>{{ res.horasTrabajadas }} hrs</strong></td>
-              <td>{{ res.horasExtraValidadas }} hrs</td>
-              <td>{{ res.aplicaDeduccionPlanilla ? '⚠️ Aplica Deducción' : '✔ Sin Rebajos' }}</td>
+              <td><strong>{{ res.nombreEmpleado || 'Colaborador actual' }}</strong></td>
+              <td>{{ res.diasLaborados ?? 0 }} días</td>
+              <td>{{ res.tardias ?? 0 }}</td>
+              <td>{{ res.ausenciasJustificadas ?? 0 }}</td>
+              <td>{{ res.ausenciasInjustificadas ?? 0 }}</td>
+              <td><strong>{{ res.horasTrabajadas ?? 0 }} hrs</strong></td>
+              <td>{{ res.horasExtraValidadas ?? 0 }} hrs</td>
+              <td><strong>{{ calcularMontoPagado(res) }}</strong></td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="8" class="sin-datos">Resumen pendiente de conectar con el backend.</td>
+              <td colspan="8" class="sin-datos">
+                {{ cargandoResumen ? 'Cargando resumen...' : 'No hay datos de resumen para el periodo seleccionado.' }}
+              </td>
             </tr>
           }
         </tbody>
       </table>
+
+      @if (resumenActual) {
+        <div class="boleta-resumen" style="margin-top: 1rem; padding: 1rem 1.25rem; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc;">
+          <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem; margin-bottom: 0.75rem;">
+            <strong>{{ nombrePlanilla }}</strong>
+            <span><strong>Mes:</strong> {{ nombreMes(mesResumen) }} {{ anioResumen }}</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
+            <div>
+              <small style="color: #64748b;">Días trabajados</small>
+              <div style="font-size: 1.05rem; font-weight: 700;">{{ resumenActual.diasLaborados ?? 0 }}</div>
+            </div>
+            <div>
+              <small style="color: #64748b;">Horas trabajadas</small>
+              <div style="font-size: 1.05rem; font-weight: 700;">{{ resumenActual.horasTrabajadas ?? 0 }} h</div>
+            </div>
+            <div>
+              <small style="color: #64748b;">Acumulación de puntos</small>
+              <div style="font-size: 1.05rem; font-weight: 700;">{{ calcularTotalPuntos(resumenActual) }} pts</div>
+            </div>
+            <div>
+              <small style="color: #64748b;">Total pagado</small>
+              <div style="font-size: 1.1rem; font-weight: 700; color: #0f766e;">{{ calcularMontoPagado(resumenActual) }}</div>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   }
 
@@ -190,8 +262,8 @@
         </div>
 
         <div class="modal-botones">
-          <button class="btn-cancelar" (click)="cerrarAjuste()">Cancelar</button>
-          <button class="btn-guardar" [disabled]="!editJustificacion.trim()" (click)="guardarAjuste()">
+          <button type="button" class="btn-cancelar" (click)="cerrarAjuste()">Cancelar</button>
+          <button type="button" class="btn-guardar" [disabled]="!editJustificacion.trim()" (click)="guardarAjuste()">
             Guardar y Registrar Auditoría
           </button>
         </div>
