@@ -9,6 +9,7 @@ import {
   TipoHoraExtra
 } from '../../core/models/hora-extra.model';
 import { BotonDashboardComponent } from '../../shared/components/boton-dashboard/boton-dashboard.component';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-horas-extras',
@@ -24,6 +25,7 @@ export class HorasExtrasComponent implements OnInit {
   solicitudes: HoraExtraRespuesta[] = [];
   aprobadasPeriodo: HoraExtraRespuesta[] = [];
   reporte: ReporteHorasExtra | null = null;
+  usuarioActual: any = null;
 
   mensajeExito = '';
   mensajeError = '';
@@ -43,7 +45,20 @@ export class HorasExtrasComponent implements OnInit {
   solicitudRevision: HoraExtraRespuesta | null = null;
   observacionRevision = '';
 
-  constructor(private horaExtraService: HoraExtraService) {}
+  constructor(private horaExtraService: HoraExtraService, private authService: AuthService) {}
+
+  esSolicitudPropia(item: HoraExtraRespuesta): boolean {
+    return item.usuarioId === this.usuarioActual?.id;
+  }
+
+  puedeEditarCancelar(item: HoraExtraRespuesta): boolean {
+    return this.esSolicitudPropia(item);
+  }
+
+  puedeRevisar(item: HoraExtraRespuesta): boolean {
+    return this.usuarioActual?.rol === 'Jefatura' &&
+           !this.esSolicitudPropia(item);
+  }
 
   ngOnInit(): void {
     const hoy = new Date();
@@ -52,6 +67,7 @@ export class HorasExtrasComponent implements OnInit {
 
     this.filtroDesde = primerDiaMes;
     this.filtroHasta = ultimoDiaMes;
+    this.usuarioActual = this.authService.obtenerUsuario();
 
     this.cargarCatalogoTipos();
     this.cargarTodo();
