@@ -123,15 +123,26 @@
                   {{ s.estado }}
                 </span>
               </td>
-              <td class="acciones-celda">
-                @if (s.estado === 'Pendiente') {
-                  <button class="btn-mini" (click)="abrirEditar(s)">Editar</button>
-                  <button class="btn-mini btn-aprobar" (click)="abrirRevision(s)">Revisar</button>
-                  <button class="btn-mini btn-peligro" (click)="cancelarSolicitud(s)">Cancelar</button>
-                } @else {
-                  <span class="texto-muted">{{ s.aprobadorNombre || 'Resuelta' }}</span>
-                }
-              </td>
+            <td class="acciones-celda">
+              @if (s.estado === 'Pendiente') {
+            
+              @if (puedeEditarCancelar(s)) {
+              <button class="btn-mini" (click)="abrirEditar(s)">Editar</button>
+              <button class="btn-mini btn-peligro" (click)="cancelarSolicitud(s)">Cancelar</button>
+              }
+            
+              @if (puedeRevisar(s)) {
+              <button class="btn-mini btn-aprobar" (click)="abrirRevision(s)">Revisar</button>
+              }
+            
+              @if (!puedeEditarCancelar(s) && !puedeRevisar(s)) {
+              <span class="texto-muted">Sin acciones disponibles</span>
+              }
+            
+              } @else {
+              <span class="texto-muted">{{ s.aprobadorNombre || 'Resuelta' }}</span>
+              }
+            </td>
             </tr>
           } @empty {
             <tr>
