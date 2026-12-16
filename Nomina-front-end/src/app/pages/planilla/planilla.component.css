@@ -1,0 +1,204 @@
+:host {
+  display: block;
+  background: #f1f5f9;
+  min-height: 100vh;
+}
+
+.planilla-page {
+  --teal-700: #0f766e;
+  --teal-800: #115e59;
+  --teal-900: #134e4a;
+  --texto: #1e293b;
+  --muted: #64748b;
+  --borde: #e2e8f0;
+  --fondo-suave: #f8fafc;
+
+  color: var(--texto);
+}
+
+/* ---------- Títulos ---------- */
+.planilla-page h2 {
+  font-weight: 700;
+  color: var(--teal-900);
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Tarjetas ---------- */
+.planilla-page .card {
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+
+.planilla-page .card-header {
+  background: #fff;
+  border-bottom: 1px solid var(--borde);
+  padding: 0.9rem 1.25rem;
+  color: var(--teal-900);
+}
+
+.planilla-page .card-body {
+  padding: 1.25rem;
+}
+
+/* ---------- Formularios ---------- */
+.planilla-page .form-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+}
+
+.planilla-page .form-control,
+.planilla-page .form-select {
+  border-radius: 8px;
+  border-color: var(--borde);
+}
+
+.planilla-page .form-control:focus,
+.planilla-page .form-select:focus {
+  border-color: var(--teal-700);
+  box-shadow: 0 0 0 0.2rem rgba(15, 118, 110, 0.18);
+}
+
+/* ---------- Botones ---------- */
+.planilla-page .btn {
+  border-radius: 8px;
+  font-weight: 500;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.planilla-page .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.15);
+}
+
+.planilla-page .btn-primary {
+  background-color: var(--teal-700);
+  border-color: var(--teal-700);
+}
+
+.planilla-page .btn-primary:hover,
+.planilla-page .btn-primary:focus {
+  background-color: var(--teal-800);
+  border-color: var(--teal-800);
+}
+
+.planilla-page .btn-primary:active {
+  background-color: var(--teal-900);
+  border-color: var(--teal-900);
+}
+
+/* ---------- Tablas ---------- */
+.planilla-page .table {
+  margin-bottom: 0;
+}
+
+.planilla-page .table thead th {
+  background: var(--fondo-suave);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--borde);
+  white-space: nowrap;
+  padding: 0.75rem 1rem;
+}
+
+.planilla-page .table tbody td {
+  padding: 0.8rem 1rem;
+  border-color: var(--borde);
+}
+
+.planilla-page .table-hover > tbody > tr:hover > * {
+  background-color: #f0fdfa;
+}
+
+.planilla-page td.text-end,
+.planilla-page th.text-end {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Estados de planilla (badges) ---------- */
+.planilla-page .badge {
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.4em 0.75em;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+
+.planilla-page .badge.bg-secondary {
+  background-color: #e2e8f0 !important;
+  color: #475569 !important;
+}
+
+.planilla-page .badge.bg-warning {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+}
+
+.planilla-page .badge.bg-primary {
+  background-color: #dbeafe !important;
+  color: #1e40af !important;
+}
+
+.planilla-page .badge.bg-success {
+  background-color: #dcfce7 !important;
+  color: #166534 !important;
+}
+
+.planilla-page .badge.bg-light {
+  background-color: #f1f5f9 !important;
+  color: var(--muted) !important;
+}
+
+/* ---------- Detalle de boleta ---------- */
+.planilla-page td.bg-light {
+  background: var(--fondo-suave) !important;
+  border-left: 4px solid var(--teal-700);
+}
+
+.planilla-page h6.text-uppercase {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--teal-700) !important;
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.6rem;
+  border-bottom: 2px solid var(--borde);
+}
+
+.planilla-page td.bg-light .d-flex.justify-content-between {
+  padding: 0.2rem 0;
+  border-bottom: 1px dashed var(--borde);
+  font-size: 0.9rem;
+}
+
+/* Recuadro del salario neto */
+.planilla-page .alert-success {
+  background: linear-gradient(135deg, #ccfbf1, #dcfce7);
+  border: 1px solid #99f6e4;
+  color: var(--teal-900);
+  border-radius: 10px;
+}
+
+/* Alertas de mensaje y error */
+.planilla-page > .alert {
+  border-radius: 10px;
+  border-width: 1px;
+}
+
+/* ---------- Móvil ---------- */
+@media (max-width: 576px) {
+  .planilla-page .card-body {
+    padding: 1rem;
+  }
+
+  .planilla-page h2 {
+    font-size: 1.4rem;
+  }
+}
