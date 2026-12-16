@@ -20,9 +20,10 @@ public class AsistenciaController : ControllerBase
     }
 
     private string UsuarioActualId =>
-    User.FindFirstValue(ClaimTypes.NameIdentifier)
-    ?? User.FindFirstValue("sub")
-    ?? throw new UnauthorizedAccessException("No se pudo identificar al usuario en el token.");
+        User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? User.FindFirstValue("sub")
+        ?? throw new UnauthorizedAccessException("No se pudo identificar al usuario en el token.");
+
     private string RolActual => User.FindFirstValue(ClaimTypes.Role)!;
 
     [HttpPost("entrada")]
@@ -88,12 +89,9 @@ public class AsistenciaController : ControllerBase
     }
 
     [HttpPut("ajuste")]
-    [Authorize(Roles = Roles.RRHH)]
+    [Authorize(Roles = Roles.JefaturaORRHH)]
     public async Task<IActionResult> Ajustar(AjusteAsistenciaDto dto)
     {
-        if (string.Equals(dto.UsuarioId, UsuarioActualId, StringComparison.Ordinal))
-            return Forbid();
-
         var (ok, error) = await _service.Ajustar(
             UsuarioActualId,
             dto.UsuarioId,

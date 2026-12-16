@@ -40,17 +40,18 @@ export class AsistenciaComponent implements OnInit, OnDestroy {
   get puedeMarcarEntrada(): boolean {
     return !this.miRegistroHoy?.horaEntrada;
   }
+
   get puedeMarcarSalida(): boolean {
     return !!this.miRegistroHoy?.horaEntrada && !this.miRegistroHoy?.horaSalida;
   }
 
-  puedeAjustar(reg: AsistenciaDto): boolean {
-    return this.esRRHH && reg.usuarioId !== this.usuarioActualId;
+  puedeAjustar(_reg: AsistenciaDto): boolean {
+    return this.puedeVerTodos;
   }
 
   private leerTokenPayload(): Record<string, any> | null {
     try {
-      const token = localStorage.getItem('token'); // ajusta la clave a la que uses
+      const token = localStorage.getItem('token');
       if (!token) return null;
       return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     } catch {
@@ -153,27 +154,27 @@ export class AsistenciaComponent implements OnInit, OnDestroy {
   }
 
   marcar(tipo: 'entrada' | 'salida'): void {
-  console.log('Clic en marcar:', tipo);
-  this.asistenciaService.marcar(tipo).subscribe({
-    next: () => {
-      this.mensajeAlerta = tipo === 'entrada'
-        ? 'Entrada registrada correctamente.'
-        : 'Salida registrada correctamente.';
-      this.cargarDatos();
-      this.cargarMiEstadoHoy();
-      this.cdr.detectChanges();
-    },
-    error: err => {
-      console.error('Error al marcar:', err);
-      this.mensajeAlerta = err.error?.mensaje ?? 'No se pudo registrar la marca.';
-      this.cdr.detectChanges();
-    }
-  });
-}
+    console.log('Clic en marcar:', tipo);
+    this.asistenciaService.marcar(tipo).subscribe({
+      next: () => {
+        this.mensajeAlerta = tipo === 'entrada'
+          ? 'Entrada registrada correctamente.'
+          : 'Salida registrada correctamente.';
+        this.cargarDatos();
+        this.cargarMiEstadoHoy();
+        this.cdr.detectChanges();
+      },
+      error: err => {
+        console.error('Error al marcar:', err);
+        this.mensajeAlerta = err.error?.mensaje ?? 'No se pudo registrar la marca.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
 
   abrirAjuste(reg: AsistenciaDto): void {
     if (!this.puedeAjustar(reg)) {
-      this.mensajeAlerta = 'No puedes ajustar tus propios registros de asistencia.';
+      this.mensajeAlerta = 'No tienes permisos para ajustar registros de asistencia.';
       return;
     }
     this.registroEditando = reg;

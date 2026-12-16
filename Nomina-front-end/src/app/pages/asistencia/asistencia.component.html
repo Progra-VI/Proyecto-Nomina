@@ -71,7 +71,7 @@
             <th>Horas</th>
             <th>Estado</th>
             <th>Auditoría</th>
-            @if (esRRHH) { <th>Acciones</th> }
+            @if (puedeVerTodos) { <th>Acciones</th> }
           </tr>
         </thead>
         <tbody>
@@ -95,15 +95,15 @@
               </td>
               <td class="celda-auditoria">
                 @if (reg.ajustada) {
-                  <small class="texto-auditoria">Ajustada por RR.HH.</small>
+                  <small class="texto-auditoria">Ajustada</small>
                 } @else {
                   <span class="texto-gris">Sin ajustes</span>
                 }
               </td>
-              @if (esRRHH) {
+              @if (puedeVerTodos) {
                 <td>
                   @if (puedeAjustar(reg)) {
-                    <button class="btn-ajustar" (click)="abrirAjuste(reg)" title="Ajuste manual RR.HH.">
+                    <button class="btn-ajustar" (click)="abrirAjuste(reg)" title="Ajuste manual">
                       ✏️ Ajustar
                     </button>
                   }
@@ -112,7 +112,7 @@
             </tr>
           } @empty {
             <tr>
-              <td [attr.colspan]="esRRHH ? 8 : (puedeVerTodos ? 7 : 6)" class="sin-datos">
+              <td [attr.colspan]="puedeVerTodos ? 8 : 6" class="sin-datos">
                 No se encontraron marcas con los filtros seleccionados.
               </td>
             </tr>
@@ -163,11 +163,11 @@
     </div>
   }
 
-  <!-- MODAL DE AJUSTE (solo RR.HH.) -->
-  @if (registroEditando && esRRHH) {
+  <!-- MODAL DE AJUSTE -->
+  @if (registroEditando && puedeAjustar(registroEditando)) {
     <div class="modal-fondo">
       <div class="modal-caja">
-        <h3>Ajuste Manual de Asistencia (RR.HH.)</h3>
+        <h3>Ajuste Manual de Asistencia</h3>
         <p class="modal-sub">
           Colaborador: <strong>{{ registroEditando.nombreEmpleado }}</strong> · Fecha: {{ registroEditando.fecha }}
         </p>
