@@ -359,6 +359,9 @@
           [(ngModel)]="editJustificacion"
           placeholder="Indique el motivo del ajuste manual...">
         </textarea>
+        <small>
+  {{ editJustificacion.trim().length }}/250 caracteres (mínimo 5).
+</small>
       </div>
 
       <div class="modal-botones">
@@ -367,11 +370,12 @@
         </button>
 
         <button
-          class="btn-guardar"
-          [disabled]="!editJustificacion.trim()"
-          (click)="guardarAjuste()">
-          Guardar y Registrar Auditoría
-        </button>
+  class="btn-guardar"
+  [disabled]="editJustificacion.trim().length < 5 ||
+              editJustificacion.trim().length > 250"
+  (click)="guardarAjuste()">
+  Guardar y Registrar Auditoría
+</button>
       </div>
     </div>
   </div>
