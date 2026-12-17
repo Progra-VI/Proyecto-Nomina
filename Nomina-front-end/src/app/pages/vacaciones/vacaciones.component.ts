@@ -12,14 +12,10 @@ import {
   VacacionGuardar
 } from '../../core/models/vacacion.model';
 
-
-
 @Component({
   selector: 'app-vacaciones',
   standalone: true,
-  imports: [ CommonModule,
-  FormsModule,
-  BotonDashboardComponent],
+  imports: [CommonModule, FormsModule, BotonDashboardComponent],
   templateUrl: './vacaciones.component.html',
   styleUrl: './vacaciones.component.css'
 })
@@ -42,6 +38,10 @@ export class VacacionesComponent implements OnInit {
   mostrarModalNueva = false;
   mostrarModalRevision = false;
 
+  // Modal encima con el motivo exacto cuando no se puede guardar/editar
+  mostrarModalMotivo = false;
+  motivoBloqueo = '';
+
   solicitudSeleccionada: VacacionSolicitud | null = null;
 
   fechaInicio = '';
@@ -57,26 +57,25 @@ export class VacacionesComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-  this.authService.obtenerUsuarioActual().subscribe({
-    next: usuario => {
-      this.usuario = usuario;
-      this.rol = usuario?.rol ?? '';
+    this.authService.obtenerUsuarioActual().subscribe({
+      next: usuario => {
+        this.usuario = usuario;
+        this.rol = usuario?.rol ?? '';
 
-      this.cargarDatos();
-      this.cdr.markForCheck();
-    },
-    error: error => {
-      console.error('Error al obtener el usuario actual:', error);
-      this.mostrarMensaje(
-        'No fue posible cargar la información del usuario.',
-        'error'
-      );
-      this.cdr.markForCheck();
-    }
-  });
-}
+        this.cargarDatos();
+        this.cdr.markForCheck();
+      },
+      error: error => {
+        console.error('Error al obtener el usuario actual:', error);
+        this.mostrarMensaje(
+          'No fue posible cargar la información del usuario.',
+          'error'
+        );
+        this.cdr.markForCheck();
+      }
+    });
+  }
 
-  // Permisos según el rol
   get esEmpleado(): boolean {
     return this.rol === 'Empleado';
   }
@@ -97,7 +96,6 @@ export class VacacionesComponent implements OnInit {
     return this.esJefatura;
   }
 
-  // Separación de solicitudes propias y de otros colaboradores
   get misVacaciones(): VacacionSolicitud[] {
     return this.vacaciones.filter(v => this.esPropietario(v));
   }
@@ -106,13 +104,9 @@ export class VacacionesComponent implements OnInit {
     return this.vacaciones.filter(v => !this.esPropietario(v));
   }
 
-  // Carga inicial
   cargarDatos(): void {
-  console.log('USUARIO:', this.usuario);
-  console.log('ROL:', this.rol);
-
-  this.cargarSaldo();
-  this.cargarVacaciones();
+    this.cargarSaldo();
+    this.cargarVacaciones();
   }
 
   cargarSaldo(): void {
@@ -121,7 +115,6 @@ export class VacacionesComponent implements OnInit {
     this.vacacionService.obtenerSaldo().subscribe({
       next: data => {
         this.saldo = data;
-        console.log('SALDO ASIGNADO:', this.saldo);
         this.cdr.markForCheck();
       },
       error: error => {
@@ -145,13 +138,8 @@ export class VacacionesComponent implements OnInit {
       this.filtroHasta
     ).subscribe({
       next: data => {
-        console.log('TIPO DE RESPUESTA:', Array.isArray(data));
-        console.log('CANTIDAD RECIBIDA:', data?.length);
-
         this.vacaciones = Array.isArray(data) ? data : [];
         this.cargando = false;
-
-        console.log('VACACIONES ASIGNADAS:', this.vacaciones);
         this.cdr.markForCheck();
       },
       error: error => {
@@ -168,6 +156,7 @@ export class VacacionesComponent implements OnInit {
       }
     });
   }
+
   aplicarFiltros(): void {
     this.cargarVacaciones();
   }
@@ -179,32 +168,53 @@ export class VacacionesComponent implements OnInit {
     this.cargarVacaciones();
   }
 
- abrirNuevaSolicitud(): void {
-  this.solicitudSeleccionada = null;
-  this.fechaInicio = '';
-  this.fechaFin = '';
-  this.motivo = '';
-  this.mostrarModalNueva = true;
-}
+  abrirNuevaSolicitud(): void {
+    this.solicitudSeleccionada = null;
+    this.fechaInicio = '';
+    this.fechaFin = '';
+    this.motivo = '';
+    this.mostrarModalMotivo = false;
+    this.motivoBloqueo = '';
+    this.mostrarModalNueva = true;
+  }
 
   cerrarModalNueva(): void {
-  this.mostrarModalNueva = false;
-  this.solicitudSeleccionada = null;
-}
+    this.mostrarModalNueva = false;
+    this.solicitudSeleccionada = null;
+  }
 
-  guardarSolicitud(): void {
+  abrirModalMotivo(motivo: string): void {
+    this.motivoBloqueo = motivo;
+    this.mostrarModalMotivo = true;
+    this.cdr.markForCheck();
+  }
+
+  cerrarModalMotivo(): void {
+    this.mostrarModalMotivo = false;
+    this.motivoBloqueo = '';
+    this.cdr.markForCheck();
+  }
+
+  private validarFechasSolicitud(): boolean {
     if (!this.fechaInicio || !this.fechaFin) {
-      this.mostrarMensaje('Debe indicar las fechas de inicio y fin.', 'error');
-      return;
+      this.abrirModalMotivo(
+        'No se puede guardar la solicitud porque debes indicar la fecha de inicio y la fecha de finalización.'
+      );
+      return false;
     }
 
     if (this.fechaFin < this.fechaInicio) {
-      this.mostrarMensaje(
-        'La fecha final no puede ser anterior a la fecha inicial.',
-        'error'
+      this.abrirModalMotivo(
+        'No se puede guardar la solicitud porque la fecha final no puede ser anterior a la fecha inicial.'
       );
-      return;
+      return false;
     }
+
+    return true;
+  }
+
+  guardarSolicitud(): void {
+    if (!this.validarFechasSolicitud()) return;
 
     const solicitud: VacacionGuardar = {
       fechaInicio: this.fechaInicio,
@@ -215,34 +225,35 @@ export class VacacionesComponent implements OnInit {
     this.vacacionService.crearSolicitud(solicitud).subscribe({
       next: () => {
         this.mostrarModalNueva = false;
+        this.mostrarModalMotivo = false;
         this.mostrarMensaje('Solicitud de vacaciones creada correctamente.', 'exito');
         this.cargarDatos();
+        this.cdr.markForCheck();
       },
       error: error => {
-        this.mostrarMensaje(
-          this.obtenerError(error, 'No fue posible crear la solicitud.'),
-          'error'
+        this.abrirModalMotivo(
+          this.obtenerError(
+            error,
+            'No fue posible crear la solicitud de vacaciones.'
+          )
         );
       }
     });
   }
 
-  // Editar solicitud pendiente
   abrirEdicion(solicitud: VacacionSolicitud): void {
     this.solicitudSeleccionada = solicitud;
     this.fechaInicio = solicitud.fechaInicio;
     this.fechaFin = solicitud.fechaFin;
     this.motivo = solicitud.motivo ?? '';
+    this.mostrarModalMotivo = false;
+    this.motivoBloqueo = '';
     this.mostrarModalNueva = true;
   }
 
   guardarEdicion(): void {
     if (!this.solicitudSeleccionada) return;
-
-    if (!this.fechaInicio || !this.fechaFin || this.fechaFin < this.fechaInicio) {
-      this.mostrarMensaje('Verifique el rango de fechas seleccionado.', 'error');
-      return;
-    }
+    if (!this.validarFechasSolicitud()) return;
 
     const solicitud: VacacionGuardar = {
       fechaInicio: this.fechaInicio,
@@ -256,20 +267,23 @@ export class VacacionesComponent implements OnInit {
     ).subscribe({
       next: () => {
         this.mostrarModalNueva = false;
+        this.mostrarModalMotivo = false;
         this.solicitudSeleccionada = null;
         this.mostrarMensaje('Solicitud actualizada correctamente.', 'exito');
         this.cargarDatos();
+        this.cdr.markForCheck();
       },
       error: error => {
-        this.mostrarMensaje(
-          this.obtenerError(error, 'No fue posible actualizar la solicitud.'),
-          'error'
+        this.abrirModalMotivo(
+          this.obtenerError(
+            error,
+            'No fue posible actualizar la solicitud de vacaciones.'
+          )
         );
       }
     });
   }
 
-  // Cancelar solicitud
   cancelarSolicitud(solicitud: VacacionSolicitud): void {
     const confirmar = confirm(
       '¿Está seguro de que desea cancelar esta solicitud?'
@@ -291,7 +305,6 @@ export class VacacionesComponent implements OnInit {
     });
   }
 
-  // Revisión por jefatura
   abrirRevision(solicitud: VacacionSolicitud): void {
     this.solicitudSeleccionada = solicitud;
     this.observacion = '';
@@ -354,7 +367,6 @@ export class VacacionesComponent implements OnInit {
     });
   }
 
-  // Utilidades
   esPropietario(solicitud: VacacionSolicitud): boolean {
     return solicitud.usuarioId === this.usuario?.id;
   }
@@ -365,10 +377,10 @@ export class VacacionesComponent implements OnInit {
       solicitud.estado === 'Pendiente';
   }
 
- puedeCancelar(solicitud: VacacionSolicitud): boolean {
-  return this.puedeCrear &&
-    this.esPropietario(solicitud) &&
-    solicitud.estado === 'Pendiente';
+  puedeCancelar(solicitud: VacacionSolicitud): boolean {
+    return this.puedeCrear &&
+      this.esPropietario(solicitud) &&
+      solicitud.estado === 'Pendiente';
   }
 
   puedeAprobar(solicitud: VacacionSolicitud): boolean {
