@@ -74,8 +74,8 @@ public class AsistenciaService
         string solicitanteId, string rol,
         string? usuarioId, string? departamentoId, string? desde, string? hasta)
     {
-        // RR.HH. ve a todos; Jefatura solo a su equipo
-        IEnumerable<Usuario> universo = rol == Roles.RRHH
+        // RR.HH. y Jefatura ven a todos los usuarios
+        IEnumerable<Usuario> universo = (rol == Roles.RRHH || rol == Roles.Jefatura)
             ? await _usuarios.ObtenerTodos()
             : await _usuarios.ObtenerPorJefatura(solicitanteId);
 
@@ -84,29 +84,30 @@ public class AsistenciaService
         if (!string.IsNullOrWhiteSpace(departamentoId))
             universo = universo.Where(u => u.DepartamentoId == departamentoId);
 
-        var lista = universo.ToList();
+        var lista = universo
+            .GroupBy(u => u.Id)
+            .Select(g => g.First())
+            .ToList();
+
         if (lista.Count == 0) return new();
 
         var registros = await _repo.Buscar(lista.Select(u => u.Id!), desde, hasta);
         var nombres = lista.ToDictionary(u => u.Id!, u => u.Nombre);
 
-        return registros.Select(r => (r, nombres[r.UsuarioId])).ToList();
+        return registros
+            .Where(r => r.UsuarioId != null && nombres.ContainsKey(r.UsuarioId))
+            .Select(r => (r, nombres[r.UsuarioId!]))
+            .ToList();
     }
 
     public async Task<bool> PuedeConsultar(string solicitanteId, string rol, string objetivoId)
     {
-        if (rol == Roles.RRHH || solicitanteId == objetivoId) return true;
-
-        if (rol == Roles.Jefatura)
-        {
-            var objetivo = await _usuarios.ObtenerPorId(objetivoId);
-            return objetivo?.JefaturaDirectaId == solicitanteId;
-        }
+        if (rol == Roles.RRHH || rol == Roles.Jefatura || solicitanteId == objetivoId) return true;
 
         return false;
     }
 
-    // ---------- Ajuste manual (RR.HH.) ----------
+    
 
     public async Task<(bool ok, string? error)> Ajustar(
         string ajustadoPorId, string usuarioId, string fecha,
@@ -149,7 +150,6 @@ public class AsistenciaService
         return (true, null);
     }
 
-    // ---------- Resumen mensual ----------
 
     public async Task<ResumenAsistenciaDto?> Resumen(string usuarioId, int anio, int mes)
     {
@@ -195,7 +195,7 @@ public class AsistenciaService
         };
     }
 
-    // ---------- Cálculo de tardías, salidas anticipadas y horas ----------
+
 
     private static void Calcular(Asistencia a, Horario horario)
     {
