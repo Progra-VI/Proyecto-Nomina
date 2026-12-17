@@ -89,7 +89,7 @@ public class AsistenciaController : ControllerBase
     }
 
     [HttpPut("ajuste")]
-    [Authorize(Roles = Roles.JefaturaORRHH)]
+    [Authorize(Roles = Roles.RRHH)]
     public async Task<IActionResult> Ajustar(AjusteAsistenciaDto dto)
     {
         var (ok, error) = await _service.Ajustar(

@@ -74,24 +74,47 @@ public class AsistenciaService
         string solicitanteId, string rol,
         string? usuarioId, string? departamentoId, string? desde, string? hasta)
     {
-        // RR.HH. y Jefatura ven a todos los usuarios
-        IEnumerable<Usuario> universo = (rol == Roles.RRHH || rol == Roles.Jefatura)
-            ? await _usuarios.ObtenerTodos()
-            : await _usuarios.ObtenerPorJefatura(solicitanteId);
+        IEnumerable<Usuario> universo;
+
+        if (rol == Roles.RRHH)
+        {
+            universo = await _usuarios.ObtenerTodos();
+        }
+        else if (rol == Roles.Jefatura)
+        {
+            var equipo = await _usuarios.ObtenerPorJefatura(solicitanteId);
+            var jefe = await _usuarios.ObtenerPorId(solicitanteId);
+
+            universo = jefe != null
+                ? equipo.Append(jefe)
+                : equipo;
+        }
+        else
+        {
+            var empleado = await _usuarios.ObtenerPorId(solicitanteId);
+
+            universo = empleado != null
+                ? new[] { empleado }
+                : Enumerable.Empty<Usuario>();
+        }
 
         if (!string.IsNullOrWhiteSpace(usuarioId))
             universo = universo.Where(u => u.Id == usuarioId);
+
         if (!string.IsNullOrWhiteSpace(departamentoId))
             universo = universo.Where(u => u.DepartamentoId == departamentoId);
 
         var lista = universo
-            .GroupBy(u => u.Id)
-            .Select(g => g.First())
+            .Where(u => u.Id != null)
+            .DistinctBy(u => u.Id)
             .ToList();
 
-        if (lista.Count == 0) return new();
+        if (lista.Count == 0)
+            return new();
 
-        var registros = await _repo.Buscar(lista.Select(u => u.Id!), desde, hasta);
+        var registros = await _repo.Buscar(
+            lista.Select(u => u.Id!).ToArray(), desde, hasta);
+
         var nombres = lista.ToDictionary(u => u.Id!, u => u.Nombre);
 
         return registros
@@ -100,9 +123,24 @@ public class AsistenciaService
             .ToList();
     }
 
-    public async Task<bool> PuedeConsultar(string solicitanteId, string rol, string objetivoId)
+    public async Task<bool> PuedeConsultar(
+        string solicitanteId, string rol, string objetivoId)
     {
-        if (rol == Roles.RRHH || rol == Roles.Jefatura || solicitanteId == objetivoId) return true;
+        // RRHH puede consultar a cualquier empleado.
+        if (rol == Roles.RRHH)
+            return true;
+
+        // Cualquier usuario puede consultar su propio resumen.
+        if (solicitanteId == objetivoId)
+            return true;
+
+        // Jefatura solamente puede consultar a sus colaboradores directos.
+        if (rol == Roles.Jefatura)
+        {
+            var objetivo = await _usuarios.ObtenerPorId(objetivoId);
+
+            return objetivo?.JefaturaDirectaId == solicitanteId;
+        }
 
         return false;
     }
@@ -115,6 +153,14 @@ public class AsistenciaService
     {
         var u = await _usuarios.ObtenerPorId(usuarioId);
         if (u == null) return (false, "Empleado no encontrado.");
+
+        var ajustador = await _usuarios.ObtenerPorId(ajustadoPorId);
+
+        if (ajustador == null)
+            return (false, "Usuario que realiza el ajuste no encontrado.");
+
+        if (ajustador.Rol != Roles.RRHH)
+            return (false, "Solo RRHH puede realizar ajustes de asistencia.");
 
         if (!DateTime.TryParseExact(fecha, "yyyy-MM-dd", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out _))

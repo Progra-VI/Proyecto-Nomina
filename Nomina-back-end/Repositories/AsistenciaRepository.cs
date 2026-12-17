@@ -20,7 +20,12 @@ public class AsistenciaRepository
     public async Task<List<Asistencia>> Buscar(IEnumerable<string> usuarioIds, string? desde, string? hasta)
     {
         var fb = Builders<Asistencia>.Filter;
-        var filtro = fb.In(a => a.UsuarioId, usuarioIds);
+        var ids = usuarioIds.Distinct().ToList();
+
+        if (ids.Count == 0)
+            return new List<Asistencia>();
+
+        var filtro = fb.In(a => a.UsuarioId, ids);
 
         // "yyyy-MM-dd" se ordena igual como texto que como fecha
         if (!string.IsNullOrWhiteSpace(desde)) filtro &= fb.Gte(a => a.Fecha, desde);

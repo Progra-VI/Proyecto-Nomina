@@ -97,6 +97,15 @@ export class VacacionesComponent implements OnInit {
     return this.esJefatura;
   }
 
+  // Separación de solicitudes propias y de otros colaboradores
+  get misVacaciones(): VacacionSolicitud[] {
+    return this.vacaciones.filter(v => this.esPropietario(v));
+  }
+
+  get vacacionesOtros(): VacacionSolicitud[] {
+    return this.vacaciones.filter(v => !this.esPropietario(v));
+  }
+
   // Carga inicial
   cargarDatos(): void {
   console.log('USUARIO:', this.usuario);

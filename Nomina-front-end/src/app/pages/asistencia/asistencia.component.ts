@@ -36,6 +36,17 @@ export class AsistenciaComponent implements OnInit, OnDestroy {
 
   get esRRHH(): boolean { return this.rol === 'RRHH'; }
   get puedeVerTodos(): boolean { return this.rol === 'RRHH' || this.rol === 'Jefatura'; }
+  get misRegistros(): AsistenciaDto[] {
+    return this.registros.filter(
+      r => r.usuarioId === this.usuarioActualId
+    );
+  }
+
+  get registrosEquipo(): AsistenciaDto[] {
+    return this.registros.filter(
+      r => r.usuarioId !== this.usuarioActualId
+    );
+  }
 
   get puedeMarcarEntrada(): boolean {
     return !this.miRegistroHoy?.horaEntrada;
@@ -46,7 +57,7 @@ export class AsistenciaComponent implements OnInit, OnDestroy {
   }
 
   puedeAjustar(_reg: AsistenciaDto): boolean {
-    return this.puedeVerTodos;
+    return this.esRRHH;
   }
 
   private leerTokenPayload(): Record<string, any> | null {
