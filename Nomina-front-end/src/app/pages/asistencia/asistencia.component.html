@@ -1,4 +1,3 @@
-
 <app-boton-dashboard></app-boton-dashboard>
 
 <div class="modulo-asistencia">
@@ -21,7 +20,6 @@
           }
         </span>
       </div>
-
       <div class="acciones-marcaje">
         <button type="button" class="btn-entrada" [disabled]="!puedeMarcarEntrada" (click)="marcar('entrada')">
           ▶ Marcar Entrada
@@ -38,22 +36,16 @@
   }
 
   <div class="tabs-asistencia">
-    <button
-      [class.activo]="vistaActiva === 'marcas'"
-      (click)="seleccionarPestana('marcas')">
-      Registro Diario de Marcas
+    <button type="button" [class.activo]="vistaActiva === 'marcas'" (click)="seleccionarPestana('marcas')">
+      📋 Registro Diario de Marcas
     </button>
-
-    <button
-      [class.activo]="vistaActiva === 'resumen'"
-      (click)="seleccionarPestana('resumen')">
+    <button type="button" [class.activo]="vistaActiva === 'resumen'" (click)="seleccionarPestana('resumen')">
       📊 Resumen Mensual y Cálculo de Planilla
     </button>
   </div>
 
   <!-- VISTA 1: MARCAS DIARIAS -->
   @if (vistaActiva === 'marcas') {
-
     <div class="barra-filtros">
       <div class="campo-filtro">
         <label>Desde</label>
@@ -65,209 +57,117 @@
         <input type="date" [(ngModel)]="filtroFechaFin" (change)="cargarDatos()" />
       </div>
 
-      <button class="btn-limpiar" (click)="limpiarFiltros()">Limpiar</button>
+      <button type="button" class="btn-limpiar" (click)="limpiarFiltros()">Limpiar</button>
     </div>
 
-    @if (puedeVerTodos) {
-
-      <!-- MIS ASISTENCIAS -->
-      <h3 class="titulo-seccion">Mis asistencias</h3>
-
-      <div class="tabla-contenedor">
-        <table class="tabla-datos">
-          <thead>
+    <div class="tabla-contenedor">
+      <table class="tabla-datos">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            @if (puedeVerTodos) { <th>Colaborador</th> }
+            <th>Entrada</th>
+            <th>Salida</th>
+            <th>Horas</th>
+            <th>Estado</th>
+            <th>Auditoría</th>
+            @if (esRRHH) { <th>Acciones</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (reg of registros; track reg.id) {
             <tr>
-              <th>Fecha</th>
-              <th>Entrada</th>
-              <th>Salida</th>
-              <th>Horas</th>
-              <th>Estado</th>
-              <th>Auditoría</th>
+              <td><strong>{{ reg.fecha }}</strong></td>
+              @if (puedeVerTodos) { <td>{{ reg.nombreEmpleado }}</td> }
+              <td>{{ reg.horaEntrada || '--:--' }}</td>
+              <td>{{ reg.horaSalida || '--:--' }}</td>
+              <td>{{ reg.horasTrabajadas }} h</td>
+              <td>
+                @if (reg.tardia) {
+                  <span class="badge badge-tardia">Tardía (+{{ reg.minutosTardia }}m)</span>
+                }
+                @if (reg.salidaAnticipada) {
+                  <span class="badge badge-anticipada">Salida anticipada (-{{ reg.minutosSalidaAnticipada }}m)</span>
+                }
+                @if (!reg.tardia && !reg.salidaAnticipada) {
+                  <span class="badge badge-normal">Normal</span>
+                }
+              </td>
+              <td class="celda-auditoria">
+                @if (reg.ajustada) {
+                  <small class="texto-auditoria">Ajustada por RR.HH.</small>
+                } @else {
+                  <span class="texto-gris">Sin ajustes</span>
+                }
+              </td>
               @if (esRRHH) {
-                <th>Acciones</th>
+                <td>
+                  @if (puedeAjustar(reg)) {
+                    <button type="button" class="btn-ajustar" (click)="abrirAjuste(reg)" title="Ajuste manual RR.HH.">
+                      ✏️ Ajustar
+                    </button>
+                  }
+                </td>
               }
             </tr>
-          </thead>
-
-          <tbody>
-            @for (reg of misRegistros; track reg.id) {
-              <tr>
-                <td><strong>{{ reg.fecha }}</strong></td>
-                <td>{{ reg.horaEntrada || '--:--' }}</td>
-                <td>{{ reg.horaSalida || '--:--' }}</td>
-                <td>{{ reg.horasTrabajadas }} h</td>
-                <td>
-                  @if (reg.tardia) {
-                    <span class="badge badge-tardia">Tardía (+{{ reg.minutosTardia }}m)</span>
-                  }
-                  @if (reg.salidaAnticipada) {
-                    <span class="badge badge-anticipada">Salida anticipada (-{{ reg.minutosSalidaAnticipada }}m)</span>
-                  }
-                  @if (!reg.tardia && !reg.salidaAnticipada) {
-                    <span class="badge badge-normal">Normal</span>
-                  }
-                </td>
-                <td class="celda-auditoria">
-                  @if (reg.ajustada) {
-                    <small class="texto-auditoria">Ajustada</small>
-                  } @else {
-                    <span class="texto-gris">Sin ajustes</span>
-                  }
-                </td>
-                @if (esRRHH) {
-                  <td>
-                    @if (puedeAjustar(reg)) {
-                      <button class="btn-ajustar" (click)="abrirAjuste(reg)">
-                        Ajustar
-                      </button>
-                    }
-                  </td>
-                }
-              </tr>
-            } @empty {
-              <tr>
-                <td [attr.colspan]="esRRHH ? 7 : 6" class="sin-datos">
-                  No tienes marcas registradas con los filtros seleccionados.
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-
-      <!-- ASISTENCIAS DEL EQUIPO -->
-      <h3 class="titulo-seccion">
-        {{ esRRHH ? 'Asistencias del personal' : 'Asistencias de mis colaboradores' }}
-      </h3>
-
-      <div class="tabla-contenedor">
-        <table class="tabla-datos">
-          <thead>
+          } @empty {
             <tr>
-              <th>Fecha</th>
-              <th>Colaborador</th>
-              <th>Entrada</th>
-              <th>Salida</th>
-              <th>Horas</th>
-              <th>Estado</th>
-              <th>Auditoría</th>
-              @if (esRRHH) {
-                <th>Acciones</th>
-              }
+              <td [attr.colspan]="esRRHH ? 8 : (puedeVerTodos ? 7 : 6)" class="sin-datos">
+                No se encontraron marcas con los filtros seleccionados.
+              </td>
             </tr>
-          </thead>
-
-          <tbody>
-            @for (reg of registrosEquipo; track reg.id) {
-              <tr>
-                <td><strong>{{ reg.fecha }}</strong></td>
-                <td>{{ reg.nombreEmpleado }}</td>
-                <td>{{ reg.horaEntrada || '--:--' }}</td>
-                <td>{{ reg.horaSalida || '--:--' }}</td>
-                <td>{{ reg.horasTrabajadas }} h</td>
-                <td>
-                  @if (reg.tardia) {
-                    <span class="badge badge-tardia">Tardía (+{{ reg.minutosTardia }}m)</span>
-                  }
-                  @if (reg.salidaAnticipada) {
-                    <span class="badge badge-anticipada">Salida anticipada (-{{ reg.minutosSalidaAnticipada }}m)</span>
-                  }
-                  @if (!reg.tardia && !reg.salidaAnticipada) {
-                    <span class="badge badge-normal">Normal</span>
-                  }
-                </td>
-                <td class="celda-auditoria">
-                  @if (reg.ajustada) {
-                    <small class="texto-auditoria">Ajustada</small>
-                  } @else {
-                    <span class="texto-gris">Sin ajustes</span>
-                  }
-                </td>
-                @if (esRRHH) {
-                  <td>
-                    @if (puedeAjustar(reg)) {
-                      <button class="btn-ajustar" (click)="abrirAjuste(reg)">
-                        Ajustar
-                      </button>
-                    }
-                  </td>
-                }
-              </tr>
-            } @empty {
-              <tr>
-                <td [attr.colspan]="esRRHH ? 8 : 7" class="sin-datos">
-                  No hay marcas de colaboradores con los filtros seleccionados.
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-
-    } @else {
-
-      <!-- ASISTENCIAS DEL EMPLEADO -->
-      <div class="tabla-contenedor">
-        <table class="tabla-datos">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Entrada</th>
-              <th>Salida</th>
-              <th>Horas</th>
-              <th>Estado</th>
-              <th>Auditoría</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            @for (reg of registros; track reg.id) {
-              <tr>
-                <td><strong>{{ reg.fecha }}</strong></td>
-                <td>{{ reg.horaEntrada || '--:--' }}</td>
-                <td>{{ reg.horaSalida || '--:--' }}</td>
-                <td>{{ reg.horasTrabajadas }} h</td>
-                <td>
-                  @if (reg.tardia) {
-                    <span class="badge badge-tardia">Tardía (+{{ reg.minutosTardia }}m)</span>
-                  }
-                  @if (reg.salidaAnticipada) {
-                    <span class="badge badge-anticipada">Salida anticipada (-{{ reg.minutosSalidaAnticipada }}m)</span>
-                  }
-                  @if (!reg.tardia && !reg.salidaAnticipada) {
-                    <span class="badge badge-normal">Normal</span>
-                  }
-                </td>
-                <td class="celda-auditoria">
-                  @if (reg.ajustada) {
-                    <small class="texto-auditoria">Ajustada</small>
-                  } @else {
-                    <span class="texto-gris">Sin ajustes</span>
-                  }
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="sin-datos">
-                  No se encontraron marcas con los filtros seleccionados.
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
-
+          }
+        </tbody>
+      </table>
+    </div>
   }
 
-  <!-- VISTA 2: RESUMEN MENSUAL -->
+  <!-- VISTA 2: RESUMEN MENSUAL Y BOLETA PDF -->
   @if (vistaActiva === 'resumen') {
     <div class="tabla-contenedor">
       <div class="banner-planilla">
-        <span>
-          💡 <strong>Integración con Nómina:</strong>
-          Las ausencias injustificadas aplican deducción automática y las horas extra validadas se suman al pago mensual.
-        </span>
+        <span>💡 <strong>{{ nombrePlanilla }}:</strong> Consulta la acumulación mensual por colaborador, días, horas trabajadas, puntos y total pagado.</span>
+      </div>
+
+      <div class="barra-filtros">
+        @if (puedeVerTodos) {
+          <div class="campo-filtro">
+            <label>Colaborador</label>
+            <select [(ngModel)]="usuarioResumenId" (change)="cargarResumen()">
+              <option value="">Mi propio resumen</option>
+              @for (emp of empleadosDisponibles; track emp.usuarioId) {
+                <option [value]="emp.usuarioId">{{ emp.nombreEmpleado }}</option>
+              }
+            </select>
+          </div>
+        }
+
+        <div class="campo-filtro">
+          <label>Mes</label>
+          <select [(ngModel)]="mesResumen" (change)="cargarResumen()">
+            <option [ngValue]="1">Enero</option>
+            <option [ngValue]="2">Febrero</option>
+            <option [ngValue]="3">Marzo</option>
+            <option [ngValue]="4">Abril</option>
+            <option [ngValue]="5">Mayo</option>
+            <option [ngValue]="6">Junio</option>
+            <option [ngValue]="7">Julio</option>
+            <option [ngValue]="8">Agosto</option>
+            <option [ngValue]="9">Septiembre</option>
+            <option [ngValue]="10">Octubre</option>
+            <option [ngValue]="11">Noviembre</option>
+            <option [ngValue]="12">Diciembre</option>
+          </select>
+        </div>
+
+        <div class="campo-filtro">
+          <label>Año</label>
+          <input type="number" [(ngModel)]="anioResumen" (change)="cargarResumen()" min="2020" max="2100" />
+        </div>
+
+        <button type="button" class="btn-limpiar" (click)="descargarResumenPdf()" [disabled]="!resumenActual">
+          📄 Descargar PDF
+        </button>
       </div>
 
       <table class="tabla-datos">
@@ -280,105 +180,94 @@
             <th>Ausencias Injust.</th>
             <th>Horas Trabajadas</th>
             <th>Horas Extra Valid.</th>
-            <th>Impacto en Planilla</th>
+            <th>Total Pagado</th>
           </tr>
         </thead>
-
         <tbody>
           @for (res of resumenMensual; track $index) {
             <tr>
-              <td><strong>{{ res.nombreEmpleado }}</strong></td>
-              <td>{{ res.diasLaborados }} días</td>
-              <td>{{ res.tardias }}</td>
-              <td>{{ res.ausenciasJustificadas }}</td>
-              <td>{{ res.ausenciasInjustificadas }}</td>
-              <td><strong>{{ res.horasTrabajadas }} hrs</strong></td>
-              <td>{{ res.horasExtraValidadas }} hrs</td>
-              <td>{{ res.aplicaDeduccionPlanilla ? '⚠️ Aplica Deducción' : '✔ Sin Rebajos' }}</td>
+              <td><strong>{{ res.nombreEmpleado || 'Colaborador actual' }}</strong></td>
+              <td>{{ res.diasLaborados ?? 0 }} días</td>
+              <td>{{ res.tardias ?? 0 }}</td>
+              <td>{{ res.ausenciasJustificadas ?? 0 }}</td>
+              <td>{{ res.ausenciasInjustificadas ?? 0 }}</td>
+              <td><strong>{{ res.horasTrabajadas ?? 0 }} hrs</strong></td>
+              <td>{{ res.horasExtraValidadas ?? 0 }} hrs</td>
+              <td><strong>{{ calcularMontoPagado(res) }}</strong></td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="8" class="sin-datos">Resumen pendiente de conectar con el backend.</td>
+              <td colspan="8" class="sin-datos">
+                {{ cargandoResumen ? 'Cargando resumen...' : 'No hay datos de resumen para el periodo seleccionado.' }}
+              </td>
             </tr>
           }
         </tbody>
       </table>
+
+      @if (resumenActual) {
+        <div class="boleta-resumen" style="margin-top: 1rem; padding: 1rem 1.25rem; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc;">
+          <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem; margin-bottom: 0.75rem;">
+            <strong>{{ nombrePlanilla }}</strong>
+            <span><strong>Mes:</strong> {{ nombreMes(mesResumen) }} {{ anioResumen }}</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
+            <div>
+              <small style="color: #64748b;">Días trabajados</small>
+              <div style="font-size: 1.05rem; font-weight: 700;">{{ resumenActual.diasLaborados ?? 0 }}</div>
+            </div>
+            <div>
+              <small style="color: #64748b;">Horas trabajadas</small>
+              <div style="font-size: 1.05rem; font-weight: 700;">{{ resumenActual.horasTrabajadas ?? 0 }} h</div>
+            </div>
+            <div>
+              <small style="color: #64748b;">Acumulación de puntos</small>
+              <div style="font-size: 1.05rem; font-weight: 700;">{{ calcularTotalPuntos(resumenActual) }} pts</div>
+            </div>
+            <div>
+              <small style="color: #64748b;">Total pagado</small>
+              <div style="font-size: 1.1rem; font-weight: 700; color: #0f766e;">{{ calcularMontoPagado(resumenActual) }}</div>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   }
 
-  <!-- MODAL DE AJUSTE -->
- <!-- MODAL DE AJUSTE -->
-@if (registroEditando && puedeAjustar(registroEditando)) {
-  <div class="modal-fondo">
-    <div class="modal-caja">
-      <h3>Ajuste Manual de Asistencia</h3>
+  <!-- MODAL DE AJUSTE (solo RR.HH.) -->
+  @if (registroEditando && esRRHH) {
+    <div class="modal-fondo">
+      <div class="modal-caja">
+        <h3>Ajuste Manual de Asistencia (RR.HH.)</h3>
+        <p class="modal-sub">
+          Colaborador: <strong>{{ registroEditando.nombreEmpleado }}</strong> · Fecha: {{ registroEditando.fecha }}
+        </p>
 
-      <p class="modal-sub">
-        Colaborador: <strong>{{ registroEditando.nombreEmpleado }}</strong>
-        · Fecha: {{ registroEditando.fecha }}
-      </p>
-
-      <!-- HORARIO ASIGNADO -->
-      <div class="horario-asignado">
-        <h4>Horario laboral asignado</h4>
-
-        <div class="horario-detalles">
-          <div>
-            <span>Entrada esperada</span>
-            <strong>{{ registroEditando.horaEntradaProgramada }}</strong>
+        <div class="modal-grid">
+          <div class="campo-modal">
+            <label>Hora de Entrada</label>
+            <input type="time" [(ngModel)]="editEntrada" />
           </div>
-
-          <div>
-            <span>Salida esperada</span>
-            <strong>{{ registroEditando.horaSalidaProgramada }}</strong>
+          <div class="campo-modal">
+            <label>Hora de Salida</label>
+            <input type="time" [(ngModel)]="editSalida" />
           </div>
-
-          <div>
-            <span>Tipo de jornada</span>
-            <strong>{{ registroEditando.tipoJornada }}</strong>
-          </div>
-        </div>
-      </div>
-
-      <div class="modal-grid">
-        <div class="campo-modal">
-          <label>Hora de Entrada</label>
-          <input type="time" [(ngModel)]="editEntrada" />
         </div>
 
         <div class="campo-modal">
-          <label>Hora de Salida</label>
-          <input type="time" [(ngModel)]="editSalida" />
+          <label>Justificación Obligatoria *</label>
+          <textarea rows="3" [(ngModel)]="editJustificacion"
+                    placeholder="Indique el motivo del ajuste manual..."></textarea>
         </div>
-      </div>
 
-      <div class="campo-modal">
-        <label>Justificación Obligatoria *</label>
-        <textarea
-          rows="3"
-          [(ngModel)]="editJustificacion"
-          placeholder="Indique el motivo del ajuste manual...">
-        </textarea>
-        <small>
-  {{ editJustificacion.trim().length }}/250 caracteres (mínimo 5).
-</small>
-      </div>
-
-      <div class="modal-botones">
-        <button class="btn-cancelar" (click)="cerrarAjuste()">
-          Cancelar
-        </button>
-
-        <button
-  class="btn-guardar"
-  [disabled]="editJustificacion.trim().length < 5 ||
-              editJustificacion.trim().length > 250"
-  (click)="guardarAjuste()">
-  Guardar y Registrar Auditoría
-</button>
+        <div class="modal-botones">
+          <button type="button" class="btn-cancelar" (click)="cerrarAjuste()">Cancelar</button>
+          <button type="button" class="btn-guardar" [disabled]="!editJustificacion.trim()" (click)="guardarAjuste()">
+            Guardar y Registrar Auditoría
+          </button>
+        </div>
       </div>
     </div>
-  </div>
-}
-
+  }
 </div>
