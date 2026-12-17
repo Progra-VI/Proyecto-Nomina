@@ -304,7 +304,11 @@ public class AsistenciaService
         }
         else
         {
-            return new();
+            var empleado = await _usuarios.ObtenerPorId(solicitanteId);
+
+            universo = empleado != null
+                ? new[] { empleado }
+                : Enumerable.Empty<Usuario>();
         }
 
         var empleados = universo
