@@ -15,6 +15,23 @@ export interface AsistenciaDto {
   minutosSalidaAnticipada: number;
   horasTrabajadas: number;
   ajustada: boolean;
+  horaEntradaProgramada: string;
+horaSalidaProgramada: string;
+diasLaborales: number[];
+tipoJornada: string;
+}
+export interface ResumenAsistenciaDto {
+  usuarioId: string;
+  nombreEmpleado: string;
+  anio: number;
+  mes: number;
+  diasLaborados: number;
+  tardias: number;
+  salidasAnticipadas: number;
+  ausenciasJustificadas: number;
+  ausenciasInjustificadas: number;
+  horasTrabajadas: number;
+  fechasAusencia: string[];
 }
 
 export interface AjusteAsistenciaRequest {
@@ -45,13 +62,22 @@ export class AsistenciaService {
     return this.http.get<AsistenciaDto[]>(this.url, { params });
   }
 
-  resumen(usuarioId?: string, anio?: number, mes?: number): Observable<any> {
-    let params = new HttpParams();
-    if (usuarioId) params = params.set('usuarioId', usuarioId);
-    if (anio) params = params.set('anio', anio);
-    if (mes) params = params.set('mes', mes);
-    return this.http.get(`${this.url}/resumen`, { params });
-  }
+  resumen(
+  usuarioId?: string,
+  anio?: number,
+  mes?: number
+): Observable<ResumenAsistenciaDto[]> {
+  let params = new HttpParams();
+
+  if (usuarioId) params = params.set('usuarioId', usuarioId);
+  if (anio) params = params.set('anio', anio);
+  if (mes) params = params.set('mes', mes);
+
+  return this.http.get<ResumenAsistenciaDto[]>(
+    `${this.url}/resumen`,
+    { params }
+  );
+}
 
   ajustar(body: AjusteAsistenciaRequest): Observable<void> {
     return this.http.put<void>(`${this.url}/ajuste`, body);
@@ -63,4 +89,6 @@ export class AsistenciaService {
     if (hasta) p = p.set('hasta', hasta);
     return p;
   }
+
+  
 }

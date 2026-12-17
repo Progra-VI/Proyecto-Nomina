@@ -70,9 +70,9 @@ public class AsistenciaService
         return registros.Select(r => (r, u.Nombre)).ToList();
     }
 
-    public async Task<List<(Asistencia asistencia, string nombre)>> Listar(
-        string solicitanteId, string rol,
-        string? usuarioId, string? departamentoId, string? desde, string? hasta)
+    public async Task<List<(Asistencia asistencia, string nombre, Usuario empleado)>> Listar(
+    string solicitanteId, string rol,
+    string? usuarioId, string? departamentoId, string? desde, string? hasta)
     {
         IEnumerable<Usuario> universo;
 
@@ -114,12 +114,15 @@ public class AsistenciaService
 
         var registros = await _repo.Buscar(
             lista.Select(u => u.Id!).ToArray(), desde, hasta);
-
-        var nombres = lista.ToDictionary(u => u.Id!, u => u.Nombre);
+        var empleados = lista.ToDictionary(u => u.Id!);
 
         return registros
-            .Where(r => r.UsuarioId != null && nombres.ContainsKey(r.UsuarioId))
-            .Select(r => (r, nombres[r.UsuarioId!]))
+            .Where(r => r.UsuarioId != null && empleados.ContainsKey(r.UsuarioId))
+            .Select(r =>
+            {
+                var empleado = empleados[r.UsuarioId!];
+                return (r, empleado.Nombre, empleado);
+            })
             .ToList();
     }
 
@@ -279,5 +282,46 @@ public class AsistenciaService
 
         if (a.HoraEntrada != null && a.HoraSalida != null && a.HoraSalida > a.HoraEntrada)
             a.HorasTrabajadas = Math.Round((decimal)(a.HoraSalida.Value - a.HoraEntrada.Value).TotalHours, 2);
+    }
+
+    public async Task<List<ResumenAsistenciaDto>> ResumenEquipo(
+    string solicitanteId, string rol, int anio, int mes)
+    {
+        IEnumerable<Usuario> universo;
+
+        if (rol == Roles.RRHH)
+        {
+            universo = await _usuarios.ObtenerTodos();
+        }
+        else if (rol == Roles.Jefatura)
+        {
+            var equipo = await _usuarios.ObtenerPorJefatura(solicitanteId);
+            var jefe = await _usuarios.ObtenerPorId(solicitanteId);
+
+            universo = jefe != null
+                ? equipo.Append(jefe)
+                : equipo;
+        }
+        else
+        {
+            return new();
+        }
+
+        var empleados = universo
+            .Where(u => u.Id != null)
+            .DistinctBy(u => u.Id)
+            .ToList();
+
+        var resultados = new List<ResumenAsistenciaDto>();
+
+        foreach (var empleado in empleados)
+        {
+            var resumen = await Resumen(empleado.Id!, anio, mes);
+
+            if (resumen != null)
+                resultados.Add(resumen);
+        }
+
+        return resultados.OrderBy(r => r.NombreEmpleado).ToList();
     }
 }

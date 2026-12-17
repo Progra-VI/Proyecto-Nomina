@@ -22,6 +22,11 @@ public class AjusteAsistenciaDto
 
 public class AsistenciaRespuestaDto
 {
+  
+    public string HoraEntradaProgramada { get; set; } = string.Empty;
+    public string HoraSalidaProgramada { get; set; } = string.Empty;
+    public List<int> DiasLaborales { get; set; } = new();
+    public string TipoJornada { get; set; } = string.Empty;
     public string? Id { get; set; }
     public string UsuarioId { get; set; } = string.Empty;
     public string NombreEmpleado { get; set; } = string.Empty;
@@ -49,4 +54,8 @@ public class ResumenAsistenciaDto
     public int AusenciasInjustificadas { get; set; }
     public decimal HorasTrabajadas { get; set; }
     public List<string> FechasAusencia { get; set; } = new();
+
+
+
 }
+
