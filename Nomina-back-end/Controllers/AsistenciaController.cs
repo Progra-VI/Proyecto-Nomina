@@ -61,14 +61,27 @@ public class AsistenciaController : ControllerBase
     [HttpGet]
     [Authorize(Roles = Roles.JefaturaORRHH)]
     public async Task<ActionResult<List<AsistenciaRespuestaDto>>> Listar(
-        string? usuarioId, string? departamentoId, string? desde, string? hasta)
+    string? usuarioId, string? departamentoId, string? desde, string? hasta)
     {
-        var lista = await _service.Listar(UsuarioActualId, RolActual, usuarioId, departamentoId, desde, hasta);
-        return Ok(lista.Select(x => ADto(x.asistencia, x.nombre)));
+        var lista = await _service.Listar(
+            UsuarioActualId, RolActual, usuarioId, departamentoId, desde, hasta);
+
+        return Ok(lista.Select(x =>
+        {
+            var dto = ADto(x.asistencia, x.nombre);
+
+            dto.HoraEntradaProgramada = x.empleado.Horario.HoraEntrada;
+            dto.HoraSalidaProgramada = x.empleado.Horario.HoraSalida;
+            dto.DiasLaborales = x.empleado.Horario.DiasLaborales;
+            dto.TipoJornada = x.empleado.TipoJornada;
+
+            return dto;
+        }));
     }
 
     [HttpGet("resumen")]
-    public async Task<ActionResult<ResumenAsistenciaDto>> Resumen(string? usuarioId, int? anio, int? mes)
+    public async Task<ActionResult<List<ResumenAsistenciaDto>>> Resumen(
+    string? usuarioId, int? anio, int? mes)
     {
         var ahora = HoraCR.ALocal(DateTime.UtcNow);
         var a = anio ?? ahora.Year;
@@ -77,15 +90,22 @@ public class AsistenciaController : ControllerBase
         if (m < 1 || m > 12 || a < 2000 || a > 2100)
             return BadRequest(new { mensaje = "Año o mes inválido." });
 
-        var objetivo = string.IsNullOrWhiteSpace(usuarioId) ? UsuarioActualId : usuarioId;
+        if (!string.IsNullOrWhiteSpace(usuarioId))
+        {
+            if (!await _service.PuedeConsultar(UsuarioActualId, RolActual, usuarioId))
+                return Forbid();
 
-        if (!await _service.PuedeConsultar(UsuarioActualId, RolActual, objetivo))
-            return Forbid();
+            var resumen = await _service.Resumen(usuarioId, a, m);
 
-        var resumen = await _service.Resumen(objetivo, a, m);
-        return resumen == null
-            ? NotFound(new { mensaje = "Empleado no encontrado." })
-            : Ok(resumen);
+            return resumen == null
+                ? NotFound(new { mensaje = "Empleado no encontrado." })
+                : Ok(new List<ResumenAsistenciaDto> { resumen });
+        }
+
+        var resultados = await _service.ResumenEquipo(
+            UsuarioActualId, RolActual, a, m);
+
+        return Ok(resultados);
     }
 
     [HttpPut("ajuste")]
@@ -119,4 +139,6 @@ public class AsistenciaController : ControllerBase
         HorasTrabajadas = a.HorasTrabajadas,
         Ajustada = a.Ajustes.Count > 0
     };
+
+
 }
