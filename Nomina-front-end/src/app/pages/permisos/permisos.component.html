@@ -1,4 +1,3 @@
-
 <app-boton-dashboard></app-boton-dashboard>
 
 <div class="modulo-permisos">
@@ -12,7 +11,7 @@
       </p>
     </div>
 
-    <button class="btn-nuevo" (click)="abrirNuevaSolicitud()">
+    <button type="button" class="btn-nuevo" (click)="abrirNuevaSolicitud()">
       + Nueva Solicitud
     </button>
   </div>
@@ -188,6 +187,7 @@
 
               @else if (esJefatura && p.estado === 'Pendiente') {
                 <button
+                  type="button"
                   class="btn-revisar"
                   (click)="abrirRevision(p)"
                 >
@@ -199,6 +199,7 @@
                 <div class="acciones-clasificacion">
 
                   <button
+                    type="button"
                     class="btn-aprobar"
                     (click)="clasificarPermiso(p.id, true)"
                   >
@@ -206,6 +207,7 @@
                   </button>
 
                   <button
+                    type="button"
                     class="btn-rechazar"
                     (click)="clasificarPermiso(p.id, false)"
                   >
@@ -334,6 +336,7 @@
         <div class="modal-botones">
 
           <button
+            type="button"
             class="btn-cancelar"
             (click)="mostrarModalNueva = false"
           >
@@ -341,8 +344,9 @@
           </button>
 
           <button
+            type="button"
             class="btn-guardar"
-            [disabled]="!nuevoMotivo.trim() || !nuevoTipoPermisoId || cargandoTipos"
+            [disabled]="cargandoTipos"
             (click)="guardarSolicitud()"
           >
             Enviar Solicitud
@@ -350,6 +354,22 @@
 
         </div>
 
+      </div>
+    </div>
+  }
+
+  <!-- MODAL ENCIMA: MOTIVO POR EL QUE NO SE PUEDE AGREGAR LA SOLICITUD -->
+  @if (mostrarModalMotivo) {
+    <div class="modal-fondo" style="z-index: 2000;">
+      <div class="modal-caja">
+        <h3>No se pudo agregar la solicitud</h3>
+        <p class="modal-sub">{{ motivoBloqueo }}</p>
+
+        <div class="modal-botones">
+          <button type="button" class="btn-guardar" (click)="cerrarModalMotivo()">
+            Entendido
+          </button>
+        </div>
       </div>
     </div>
   }
@@ -407,6 +427,7 @@
           </button>
 
           <button
+            type="button"
             class="btn-rechazar"
             [disabled]="resolviendo"
             (click)="resolver(false)"
@@ -415,6 +436,7 @@
           </button>
 
           <button
+            type="button"
             class="btn-aprobar"
             [disabled]="resolviendo"
             (click)="resolver(true)"
@@ -427,5 +449,4 @@
       </div>
     </div>
   }
-
 </div>
